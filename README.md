@@ -8,6 +8,8 @@ The route screen is a map of Thailand (Leaflet, OpenStreetMap tiles). Pins are g
 
 The lodging tab loads `lodging.js` when it opens. Those prices stay in THB. Choosing one updates the day and the money screen. "הוסף יעד" opens a prefilled GitHub issue. The repository needs a `destination` label for that issue to be tagged.
 
+A stop with a file at `data/lodging/<stopid>.json` (phuket, phiphi, aonang, bantai, tao, haadrin, samui, bkk2) shows that file’s hotels and map in the lodging tab. Other stops keep the earlier catalog.
+
 Serve this folder from its root:
 
 ```bash

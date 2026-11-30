@@ -249,6 +249,32 @@ button.hcard{cursor:pointer}
   font:inherit;color:var(--ink);background:rgba(8,40,46,.35);
   border:1px solid var(--edge);border-radius:10px;padding:8px;
 }
+.staymap{margin:4px 0 8px}
+#staymap{height:min(46vh,320px);min-height:240px;background:#14616a}
+.pcard{
+  background:linear-gradient(180deg,rgba(255,246,234,.12),rgba(10,51,59,.4));
+  border:1px solid var(--edge);border-radius:16px;overflow:hidden;
+}
+.pphoto{display:block;width:100%;height:180px;object-fit:cover;background:#0a333b}
+.pbody{padding:12px}
+.prow{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.pcard h3{margin:0 0 4px;font-size:17px}
+.badge.rate{background:#fff6ea;color:#0e4a52}
+.mapbtn{
+  display:inline-flex;align-items:center;border-radius:10px;padding:8px 12px;font-weight:700;text-decoration:none;
+  background:transparent;color:var(--ink);border:1px solid var(--edge);
+}
+.staypin span{display:block;width:16px;height:16px;border-radius:50%;background:#ff6a3d;border:2px solid #fff6ea;box-shadow:0 0 0 4px rgba(255,106,61,.35)}
+.staycluster{background:#ff6a3d;color:#fff6ea;border:2px solid #fff6ea;border-radius:50%;display:grid;place-items:center;font-weight:700;box-shadow:0 6px 16px rgba(6,28,32,.35)}
+.spop{font-family:var(--f);color:#0e4a52}
+.spop img{width:100%;height:110px;object-fit:cover;border-radius:8px;display:block}
+.spop b{display:block;margin-top:6px}
+.spop p{margin:4px 0}
+.spop-links{display:flex;flex-wrap:wrap;gap:8px}
+.spop-links a{color:#c2410c;font-weight:700}
+@media (min-width:960px){
+  #staymap{height:420px}
+}
 @media (max-width:700px){
   .card{backdrop-filter:blur(12px)}
 }
