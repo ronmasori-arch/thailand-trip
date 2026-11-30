@@ -62,14 +62,16 @@
   try { S = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { S = {}; }
   S.hotels = S.hotels || {};
   S.tasks = S.tasks || {};
+  S.catalogIds = S.catalogIds || {};
   S.view = S.view || "now";
   S.day = S.day || "";
+  S.lodgeCat = S.lodgeCat || "all";
 
   var leafletState = "idle";
   var leafletQueue = [];
   var mapApi = null;
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ hotels: S.hotels, tasks: S.tasks, day: S.day })); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ hotels: S.hotels, tasks: S.tasks, day: S.day, catalogIds: S.catalogIds || {} })); } catch (e) {} }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function num(n) { return '<span class="num">' + Number(n).toLocaleString("en-US") + "</span>"; }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -91,9 +93,39 @@
     return '<span class="num">' + esc(range(s)) + "</span>";
   }
   function stop(id) { return T.stops.filter(function (s) { return s.id === id; })[0]; }
+  var CAT_NAME = { hotel: "מלונות", resort: "ריזורטים", apartment: "דירות/וילות", hostel: "הוסטלים/גסטהאוסים" };
+  function catalogStop(id) {
+    if (!window.LODGING) return null;
+    return window.LODGING.stops.filter(function (s) { return s.stop_id === id; })[0] || null;
+  }
+  function catalogById(stopId, oid) {
+    var st = catalogStop(stopId);
+    if (!st || !oid) return null;
+    return st.options.filter(function (o) { return o.id === oid; })[0] || null;
+  }
+  function catalogHotel(opt) {
+    var price = opt.price;
+    return {
+      catalog: true,
+      name: opt.name,
+      tier: CAT_NAME[opt.category] || opt.category,
+      thb: price ? price.total : null,
+      per: price ? price.per_night : null,
+      ils: null,
+      url: opt.book_url,
+      meta: opt.note_he || ""
+    };
+  }
   function hotel(id) {
     var s = stop(id), name = S.hotels[id];
-    if (!s || !s.hotels || !name) return null;
+    if (!s || !name) return null;
+    var cid = S.catalogIds && S.catalogIds[id];
+    if (cid) {
+      var opt = catalogById(id, cid);
+      if (opt) return catalogHotel(opt);
+      if (!window.LODGING) return null;
+    }
+    if (!s.hotels) return null;
     return s.hotels.filter(function (h) { return h.name === name; })[0] || null;
   }
   function phase(date) {
@@ -109,8 +141,12 @@
   function daysOf(id) { return T.days.filter(function (d) { return d.stop === id; }); }
   function stayLine(s) {
     var h = hotel(s.id);
-    if (h) return h.name + " · " + h.ils.toLocaleString("en-US") + " ₪ · לא הוזמן";
-    return s.line;
+    if (!h) return s.line;
+    if (h.catalog) {
+      if (h.thb != null) return h.name + " · " + h.thb.toLocaleString("en-US") + " THB · לא הוזמן";
+      return h.name + " · מלא כרגע · לא הוזמן";
+    }
+    return h.name + " · " + h.ils.toLocaleString("en-US") + " ₪ · לא הוזמן";
   }
   function hasWord(text, words) {
     return words.some(function (w) { return text.indexOf(w) >= 0; });
@@ -143,6 +179,13 @@
       if (!it.hotel) return it;
       var h = hotel(d.stop);
       if (!h) return { t: it.t, k: "stay", text: "מלון לא נבחר. הבחירה במסך לינה מעדכנת את היום הזה. עוד לא הוזמן." };
+      if (h.catalog) {
+        var bits = "צ׳ק־אין ב־" + h.name + " · " + h.tier;
+        if (h.thb != null) bits += " · " + h.thb.toLocaleString("en-US") + " THB";
+        if (h.per != null) bits += " · " + h.per.toLocaleString("en-US") + " THB ללילה";
+        bits += ". עוד לא הוזמן. " + (h.meta || "");
+        return { t: it.t, k: "stay", href: h.url, text: bits };
+      }
       return { t: it.t, k: "stay", href: h.url, text: "צ׳ק־אין ב־" + h.name + " · " + h.tier + " · " + h.thb.toLocaleString("en-US") + " באט · " + h.ils.toLocaleString("en-US") + " ₪ לשניים לכל השהייה. עוד לא הוזמן. " + h.meta };
     });
   }
@@ -378,31 +421,136 @@
     return chips + dayCard(d);
   }
 
+  var LODGE_CATS = [["all", "הכל"], ["hotel", "מלונות"], ["resort", "ריזורטים"], ["apartment", "דירות/וילות"], ["hostel", "הוסטלים/גסטהאוסים"]];
+  function sourceLabel(url) {
+    if (!url) return "";
+    if (url.indexOf("airbnb.com") >= 0) return "Airbnb";
+    if (url.indexOf("booking.com") >= 0) return "Booking.com";
+    var host = String(url).split("/")[2] || "";
+    return host.replace(/^www\./, "");
+  }
+  function seenNice(iso) {
+    if (!iso || iso.length < 10) return "";
+    return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+  }
+  function activeLodge() {
+    var L = window.LODGING;
+    if (!L) return null;
+    if (!S.lodgeStop || !L.stops.some(function (s) { return s.stop_id === S.lodgeStop; })) {
+      S.lodgeStop = L.stops.some(function (s) { return s.stop_id === S.focus; }) ? S.focus : L.stops[0].stop_id;
+    }
+    return L.stops.filter(function (s) { return s.stop_id === S.lodgeStop; })[0];
+  }
+  function lodgeOptions(st) {
+    var list = st.options.filter(function (o) {
+      if (S.lodgeCat && S.lodgeCat !== "all" && o.category !== S.lodgeCat) return false;
+      if (S.lodgeRec && !o.recommended) return false;
+      if (S.lodgePrice && !(o.price && o.price.total != null)) return false;
+      return true;
+    });
+    list.sort(function (a, b) {
+      var ap = a.price && a.price.total != null ? a.price.total : 1e15;
+      var bp = b.price && b.price.total != null ? b.price.total : 1e15;
+      if (ap !== bp) return ap - bp;
+      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+    });
+    return list;
+  }
+  function ratingHtml(o) {
+    if (!o.rating || o.rating.value == null) return "";
+    var value = String(o.rating.value);
+    var scale = o.rating.scale != null ? "/" + o.rating.scale : "";
+    var count = o.rating.count != null ? " (" + Number(o.rating.count).toLocaleString("en-US") + ")" : "";
+    var src = o.rating.source ? ' · <a href="' + esc(o.rating.source) + '" target="_blank" rel="noopener">מקור</a>' : "";
+    return '<p class="muted">ציון <span class="num">' + esc(value + scale) + "</span>" + count + src + "</p>";
+  }
+  function lodgeCard(st, o) {
+    var on = S.catalogIds[st.stop_id] === o.id;
+    var full = o.availability === "sold_out_on_booking" || !(o.price && o.price.total != null);
+    var badges = "";
+    if (o.recommended) {
+      var links = (o.sources || []).map(function (url, i) {
+        return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + (o.sources.length > 1 ? "מקור " + (i + 1) : "מקור") + "</a>";
+      }).join(" ");
+      badges += '<span class="badge rec">מומלץ ברשת</span>' + (links ? '<span class="srcs">' + links + "</span>" : "");
+    }
+    if (o.planned_by_claude) badges += '<span class="badge claude">תוכנן ע"י קלוד</span>';
+    if (full) badges += '<span class="badge full">מלא כרגע</span>';
+    var price = "";
+    if (o.price && o.price.total != null) {
+      price = '<p class="price" dir="ltr"><span class="num">' + Number(o.price.total).toLocaleString("en-US") + "</span> " + esc(o.price.currency) + ' · <span class="num">' + Number(o.price.per_night).toLocaleString("en-US") + "</span> " + esc(o.price.currency) + " ללילה</p>"
+        + '<p class="muted">נראה ב־' + esc(seenNice(o.price.seen_at)) + " ב־" + esc(sourceLabel(o.book_url)) + "</p>"
+        + '<p class="muted">מע״מ ומס עירוני עשויים להתווסף.</p>';
+    }
+    var book = o.book_url ? '<a class="book" href="' + esc(o.book_url) + '" target="_blank" rel="noopener">לסגירה ←</a>' : "";
+    var extras = (o.extra_urls || []).map(function (url) {
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener">עוד</a>';
+    }).join(" ");
+    return '<article class="lcard' + (on ? " on" : "") + '"><div class="lbadges">' + badges + '</div><h3>' + esc(o.name) + '</h3><p class="muted">' + esc(o.area || "") + '</p><p>' + esc(o.note_he || "") + "</p>" + price + ratingHtml(o) + '<div class="lactions">' + book + extras + '<button type="button" data-catalog="' + esc(o.id) + '" data-cstop="' + esc(st.stop_id) + '" aria-pressed="' + (on ? "true" : "false") + '">' + (on ? "נבחר" : "בחר") + "</button></div></article>";
+  }
+  function addDestForm() {
+    if (!S.lodgeForm) {
+      return '<section class="card"><button type="button" class="chip on" data-add-dest="1">הוסף יעד</button><p class="muted">גרוק יקבל התראה, יחקור את כל אפשרויות הלינה ויוסיף אותן כאן.</p></section>';
+    }
+    return '<section class="card"><h2>הוסף יעד</h2><form id="add-dest" class="destform"><label>שם היעד<input name="dest" required maxlength="80"></label><label>צ׳ק־אין<input name="checkin" type="date" required value="2026-12-06"></label><label>צ׳ק־אאוט<input name="checkout" type="date" required value="2026-12-09"></label><label>אורחים<input name="guests" type="number" min="1" max="12" value="2" required></label><label>הערות<textarea name="notes" rows="3" maxlength="500"></textarea></label><button class="chip on" type="submit">פתיחת בקשה</button></form><p class="muted">גרוק יקבל התראה, יחקור את כל אפשרויות הלינה ויוסיף אותן כאן.</p></section>';
+  }
   function viewStay() {
-    var blocks = T.stops.filter(function (s) { return s.hotels; }).map(function (s) {
+    if (!window.LODGING) return '<section class="card"><h2>לינה</h2><p class="muted">טוען את קטלוג הלינה.</p></section>';
+    var st = activeLodge();
+    var stops = '<div class="chips">' + window.LODGING.stops.map(function (s) {
+      return '<button type="button" class="chip' + (s.stop_id === st.stop_id ? " on" : "") + '" data-lstop="' + esc(s.stop_id) + '">' + esc(s.name) + "</button>";
+    }).join("") + "</div>";
+    var cats = '<div class="chips">' + LODGE_CATS.map(function (c) {
+      return '<button type="button" class="chip' + (S.lodgeCat === c[0] ? " on" : "") + '" data-lcat="' + c[0] + '">' + c[1] + "</button>";
+    }).join("") + "</div>";
+    var filters = '<div class="chips"><button type="button" class="chip' + (S.lodgeRec ? " on" : "") + '" data-lfilter="rec">מומלץ ברשת</button><button type="button" class="chip' + (S.lodgePrice ? " on" : "") + '" data-lfilter="price">יש מחיר</button><span class="muted">ממוין לפי מחיר</span></div>';
+    var list = lodgeOptions(st);
+    var cards = list.length ? list.map(function (o) { return lodgeCard(st, o); }).join("") : '<p class="muted">אין אפשרויות בסינון הזה.</p>';
+    var search = st.booking_search_url ? '<p><a class="book" href="' + esc(st.booking_search_url) + '" target="_blank" rel="noopener">עוד בבוקינג</a></p>' : "";
+    var legacy = T.stops.filter(function (s) { return s.hotels; }).map(function (s) {
       var cards = s.hotels.map(function (h) {
-        var on = S.hotels[s.id] === h.name;
+        var on = !S.catalogIds[s.id] && S.hotels[s.id] === h.name;
         return '<button type="button" class="hcard' + (on ? " on" : "") + '" style="--c:' + toneOf(s) + '" data-pick="' + esc(s.id) + '" data-name="' + esc(h.name) + '" aria-pressed="' + on + '"><span class="tier">' + esc(h.tier) + (h.claude ? " · אצל קלוד" : "") + (on ? " · נבחר" : "") + '</span><b>' + esc(h.name) + '</b><span class="price">' + num(h.ils) + ' ₪ · ' + num(h.thb) + ' באט</span><span class="muted">ציון ' + esc(h.rating) + " · " + esc(h.meta) + '</span></button>';
       }).join("");
       return '<section class="card"><div class="row"><h2>' + esc(s.name) + '</h2><span class="when" style="--c:' + toneOf(s) + '">' + esc(s.nights === 1 ? "לילה" : s.nights + " לילות") + "</span></div>" + (s.note ? '<p class="warn">' + esc(s.note) + "</p>" : "") + '<div class="hotels">' + cards + "</div></section>";
     }).join("");
-    return '<section class="card"><h2>בוחרים, לא מזמינים</h2><p class="muted">מחיר לכל השהייה, לשניים, מבוקינג ב־29/11, כולל הערכת מסים. הבחירה נשמרת בטלפון הזה ומעדכנת את היום ואת הכסף.</p></section>' + blocks;
+    return stops + '<section class="card"><p class="kicker">מעודכן ל־30/11/2026</p><div class="row"><h2>' + esc(st.name) + '</h2><span class="when">' + esc(st.nights + " לילות") + '</span></div><p class="muted">' + esc(st.area_notes) + '</p>' + search + '</section>' + cats + filters + cards + addDestForm() + '<section class="card"><h2>בוחרים, לא מזמינים</h2><p class="muted">מחיר לכל השהייה, לשניים, מבוקינג ב־29/11, כולל הערכת מסים. הבחירה נשמרת בטלפון הזה ומעדכנת את היום ואת הכסף.</p></section>' + legacy;
   }
 
   function viewMoney() {
     var chosen = picks();
-    var sum = chosen.reduce(function (a, s) { return a + hotel(s.id).ils; }, 0);
-    var lines = chosen.map(function (s) {
+    var ilsList = [];
+    var thbList = [];
+    chosen.forEach(function (s) {
       var h = hotel(s.id);
-      return "<tr><td>" + esc(s.name) + " · " + esc(h.name) + "<div class=\"muted\">עוד לא הוזמן</div></td><td>" + num(h.ils) + " ₪</td></tr>";
+      if (!h) return;
+      if (h.catalog) thbList.push({ s: s, h: h });
+      else ilsList.push({ s: s, h: h });
+    });
+    var sum = ilsList.reduce(function (a, x) { return a + x.h.ils; }, 0);
+    var priced = thbList.filter(function (x) { return x.h.thb != null; });
+    var thbSum = priced.reduce(function (a, x) { return a + x.h.thb; }, 0);
+    var lines = ilsList.map(function (x) {
+      return "<tr><td>" + esc(x.s.name) + " · " + esc(x.h.name) + "<div class=\"muted\">עוד לא הוזמן</div></td><td>" + num(x.h.ils) + " ₪</td></tr>";
     }).join("");
+    var thbLines = thbList.map(function (x) {
+      var price = x.h.thb != null ? num(x.h.thb) + " THB" : "מלא כרגע";
+      return "<tr><td>" + esc(x.s.name) + " · " + esc(x.h.name) + "<div class=\"muted\">עוד לא הוזמן</div></td><td>" + price + "</td></tr>";
+    }).join("");
+    var stay = '<section class="card"><h2>לינה שבחרתם</h2>';
+    if (!chosen.length) stay += '<p class="muted">עוד אין בחירה, אז אין כאן סכום.</p>';
+    else {
+      if (ilsList.length) stay += '<table class="money">' + lines + '<tr><td><b>סכום הבחירות, לשניים</b></td><td><b>' + num(sum) + " ₪</b></td></tr></table>";
+      if (thbList.length) stay += '<table class="money">' + thbLines + (priced.length ? '<tr><td><b>סכום הקטלוג</b></td><td><b>' + num(thbSum) + " THB</b></td></tr>" : "") + "</table>";
+    }
+    stay += "</section>";
     return '<section class="card"><h2>מה שולם</h2><p class="muted">' + esc(T.money.note) + '</p><table class="money">' + T.money.paid.map(function (r) {
       return "<tr><td>" + esc(r.who) + "</td><td>" + num(r.ils) + " ₪</td></tr>";
     }).join("") + "</table></section>"
       + '<section class="card"><h2>מי חייב למי</h2><table class="money">' + T.money.debts.map(function (r) {
         return "<tr><td>" + esc(r.text) + "</td><td>" + num(r.ils) + " ₪</td></tr>";
       }).join("") + '</table><p class="muted">' + esc(T.money.debtNote) + "</p></section>"
-      + '<section class="card"><h2>לינה שבחרתם</h2>' + (chosen.length ? '<table class="money">' + lines + '<tr><td><b>סכום הבחירות, לשניים</b></td><td><b>' + num(sum) + " ₪</b></td></tr></table>" : '<p class="muted">עוד אין בחירה, אז אין כאן סכום.</p>') + "</section>";
+      + stay;
   }
 
   function viewTasks() {
@@ -422,9 +570,26 @@
     setTimeout(function () { el.remove(); }, 2200);
   }
 
+  var lodgingLoad = false;
+  function needsLodging() {
+    if (S.view === "stay") return true;
+    var ids = S.catalogIds || {};
+    for (var k in ids) if (ids[k]) return true;
+    return false;
+  }
+  function ensureLodging() {
+    if (window.LODGING || lodgingLoad) return;
+    lodgingLoad = true;
+    var el = document.createElement("script");
+    el.src = "lodging.js";
+    el.onload = function () { lodgingLoad = false; render(); };
+    el.onerror = function () { lodgingLoad = false; };
+    document.body.appendChild(el);
+  }
   function render() {
     var view = screens[S.view] ? S.view : "now";
     S.view = view;
+    if (needsLodging()) ensureLodging();
     document.getElementById("app").innerHTML = screens[view]();
     document.getElementById("dock").innerHTML = VIEWS.map(function (v) {
       return '<button type="button" data-go="' + v[0] + '"' + (v[0] === view ? ' class="on" aria-current="page"' : "") + ">" + GLYPH[v[0]] + "<span>" + v[1] + "</span></button>";
@@ -455,17 +620,52 @@
       var s = stop(st.dataset.stop);
       S.day = s.from;
       S.focus = s.id;
+      S.lodgeStop = s.id;
       S.view = s.hotels ? "stay" : "days";
       history.replaceState(null, "", "#" + S.view);
       save();
       render();
       return;
     }
+    var lstop = e.target.closest("[data-lstop]");
+    if (lstop) { S.lodgeStop = lstop.dataset.lstop; S.focus = S.lodgeStop; render(); return; }
+    var lcat = e.target.closest("[data-lcat]");
+    if (lcat) { S.lodgeCat = lcat.dataset.lcat; render(); return; }
+    var lfilter = e.target.closest("[data-lfilter]");
+    if (lfilter) {
+      if (lfilter.dataset.lfilter === "rec") S.lodgeRec = !S.lodgeRec;
+      if (lfilter.dataset.lfilter === "price") S.lodgePrice = !S.lodgePrice;
+      render();
+      return;
+    }
+    var add = e.target.closest("[data-add-dest]");
+    if (add) { S.lodgeForm = !S.lodgeForm; render(); return; }
+    var catPick = e.target.closest("[data-catalog]");
+    if (catPick) {
+      var sid = catPick.dataset.cstop, oid = catPick.dataset.catalog;
+      var opt = catalogById(sid, oid);
+      if (S.catalogIds[sid] === oid) {
+        delete S.catalogIds[sid];
+        delete S.hotels[sid];
+      } else if (opt) {
+        S.catalogIds[sid] = oid;
+        S.hotels[sid] = opt.name;
+      }
+      save();
+      toast(S.catalogIds[sid] ? "התוכנית עודכנה. עדיין לא הוזמן." : "הבחירה הוסרה.");
+      render();
+      return;
+    }
     var pick = e.target.closest("[data-pick]");
     if (pick) {
       var id = pick.dataset.pick, name = pick.dataset.name;
-      S.hotels[id] = S.hotels[id] === name ? "" : name;
-      if (!S.hotels[id]) delete S.hotels[id];
+      if (S.catalogIds[id]) {
+        delete S.catalogIds[id];
+        S.hotels[id] = name;
+      } else {
+        S.hotels[id] = S.hotels[id] === name ? "" : name;
+        if (!S.hotels[id]) delete S.hotels[id];
+      }
       save();
       toast(S.hotels[id] ? "התוכנית עודכנה. עדיין לא הוזמן." : "הבחירה הוסרה.");
       render();
@@ -479,6 +679,21 @@
       paintRoute(false);
       syncMap(true);
     }
+  });
+  document.body.addEventListener("submit", function (e) {
+    var form = e.target && e.target.id === "add-dest" ? e.target : null;
+    if (!form) return;
+    e.preventDefault();
+    var name = String(form.dest.value || "").trim();
+    var checkin = form.checkin.value;
+    var checkout = form.checkout.value;
+    var guests = form.guests.value;
+    var notes = String(form.notes.value || "").replace(/\s+/g, " ").trim();
+    if (!name || !checkin || !checkout) return;
+    var title = "יעד חדש: " + name + " " + checkin + "–" + checkout;
+    var body = "destination: " + name + "\ncheckin: " + checkin + "\ncheckout: " + checkout + "\nguests: " + guests + "\nnotes: " + notes + "\n";
+    var url = "https://github.com/ronmasori-arch/thailand-trip/issues/new?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body) + "&labels=" + encodeURIComponent("destination");
+    window.open(url, "_blank", "noopener");
   });
   document.body.addEventListener("change", function (e) {
     var box = e.target.closest("[data-task]");

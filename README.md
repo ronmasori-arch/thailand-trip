@@ -6,6 +6,8 @@ Picking a hotel saves the choice in this browser and updates that day's plan and
 
 The route screen is a map of Thailand (Leaflet, OpenStreetMap tiles). Pins are general locations for each stop, not hotel addresses. Departure and the flight home sit on the timeline, outside that map. Tiles load from the network when the route screen opens.
 
+The lodging tab loads `lodging.js` when it opens. Those prices stay in THB. Choosing one updates the day and the money screen. "הוסף יעד" opens a prefilled GitHub issue. The repository needs a `destination` label for that issue to be tagged.
+
 Serve this folder from its root:
 
 ```bash
