@@ -224,6 +224,31 @@ button.hcard{cursor:pointer}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition:none !important}
 }
+.lcard{
+  background:linear-gradient(180deg,rgba(255,246,234,.12),rgba(10,51,59,.4));
+  border:1px solid var(--edge);border-radius:16px;padding:12px;
+}
+.lcard.on{box-shadow:0 0 0 1px var(--coral)}
+.lcard h3{margin:6px 0 2px;font-size:17px}
+.lbadges,.lactions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lactions{margin-top:8px}
+.badge{border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
+.badge.rec{background:#f6d7a2;color:#0e4a52}
+.badge.claude{background:#ffd0b8;color:#0e4a52}
+.badge.full{background:#0a333b;color:#fff6ea;border:1px solid rgba(255,177,90,.45)}
+.srcs a{font-size:12px}
+.book,.lactions button{
+  display:inline-flex;align-items:center;border-radius:10px;padding:8px 12px;font-weight:700;text-decoration:none;
+  background:var(--coral);color:#fff6ea;border:0;
+}
+.lactions button{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+.lcard.on .lactions button{background:var(--coral);color:#fff6ea}
+.destform{display:grid;gap:8px;margin-top:8px}
+.destform label{display:grid;gap:4px;font-size:14px;font-weight:700}
+.destform input,.destform textarea{
+  font:inherit;color:var(--ink);background:rgba(8,40,46,.35);
+  border:1px solid var(--edge);border-radius:10px;padding:8px;
+}
 @media (max-width:700px){
   .card{backdrop-filter:blur(12px)}
 }
