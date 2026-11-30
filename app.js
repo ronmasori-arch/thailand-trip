@@ -39,6 +39,8 @@
   };
   var MODE_NAME = { flight: "טיסה", ferry: "מעבורת", road: "יבשה" };
   var AREA = { center: "מרכז", north: "צפון", andaman: "אנדמן", gulf: "המפרץ" };
+  var TONE = { "#22d3ee": "#f0c36a", "#fbbf24": "#ff7a45", "#34d399": "#2fbfa8", "#60a5fa": "#1d6f86", "#fb7185": "#e85d4c" };
+  function toneOf(s) { return (s && TONE[s.tone]) || (s && s.tone) || "#ff7a45"; }
   var ABOUT = {
     out: "תחילת הטיול, יציאה מהארץ.",
     bkk1: "בנגקוק. עיר גדולה, שכונות, אוכל רחוב ולילה.",
@@ -149,12 +151,12 @@
     var s = stop(d.stop), p = phase(d.date);
     var lis = itemsOf(d).map(function (it) {
       var link = it.href ? ' <a href="' + esc(it.href) + '" target="_blank" rel="noopener">' + (it.href.indexOf("booking.com") >= 0 ? "בוקינג" : "קישור") + "</a>" : "";
-      return '<li><span class="tm" style="--c:' + (s.tone || "#fff") + '">' + esc(it.t) + "</span><p>" + esc(it.text) + link + "</p></li>";
+      return '<li><span class="tm" style="--c:' + (toneOf(s) || "#fff") + '">' + esc(it.t) + "</span><p>" + esc(it.text) + link + "</p></li>";
     }).join("");
     var nye = d.date === "2026-12-31" ? '<div class="hotels" style="margin-top:10px">' + T.nye.map(function (n) {
-      return '<div class="hcard" style="--c:#fbbf24"><span class="tier">לא הוחלט</span><b>' + esc(n.name) + '</b><span class="muted">' + esc(n.meta) + "</span>" + (n.url ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">לעמוד</a>' : "") + "</div>";
+      return '<div class="hcard" style="--c:#ff7a45"><span class="tier">לא הוחלט</span><b>' + esc(n.name) + '</b><span class="muted">' + esc(n.meta) + "</span>" + (n.url ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">לעמוד</a>' : "") + "</div>";
     }).join("") + "</div>" : "";
-    return '<section class="card" style="--c:' + s.tone + '"><div class="dayhead"><div><p class="kicker" style="color:' + s.tone + '">' + esc(s.name) + " · " + esc(s.who) + '</p><h2>' + esc(nice(d.date)) + '</h2></div><span class="tag ' + p + '">' + phaseName(p) + '</span></div><ul class="tl">' + lis + "</ul>" + nye + "</section>";
+    return '<section class="card" style="--c:' + toneOf(s) + '"><div class="dayhead"><div><p class="kicker" style="color:' + toneOf(s) + '">' + esc(s.name) + " · " + esc(s.who) + '</p><h2>' + esc(nice(d.date)) + '</h2></div><span class="tag ' + p + '">' + phaseName(p) + '</span></div><ul class="tl">' + lis + "</ul>" + nye + "</section>";
   }
 
   function viewNow() {
@@ -165,7 +167,7 @@
     var pos = 0;
     T.days.forEach(function (x, n) { if (x.date <= t) pos = n + 1; });
     var pct = Math.round(pos / T.days.length * 100);
-    return '<section class="card hero" style="--c:' + s.tone + '"><p class="kicker" style="color:' + s.tone + '">איפה אנחנו</p><h2>' + esc(nice(t)) + '</h2><p class="muted">עד 5/12 מה שסגור במסמך. מ־6/12 טיוטה לרון וטל, וכלום מזה לא הוזמן.</p><div class="meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div><p class="muted">יום ' + num(pos) + " מתוך " + num(T.days.length) + ' בתוכנית</p><p style="margin:10px 0 0"><button class="chip" data-go="route" type="button">למפה</button></p></section>'
+    return '<section class="card hero" style="--c:' + toneOf(s) + '"><p class="kicker" style="color:' + toneOf(s) + '">איפה אנחנו</p><h2>' + esc(nice(t)) + '</h2><p class="muted">עד 5/12 מה שסגור במסמך. מ־6/12 טיוטה לרון וטל, וכלום מזה לא הוזמן.</p><div class="meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div><p class="muted">יום ' + num(pos) + " מתוך " + num(T.days.length) + ' בתוכנית</p><p style="margin:10px 0 0"><button class="chip" data-go="route" type="button">למפה</button></p></section>'
       + dayCard(d)
       + '<section class="card"><h2>לינה מ־6/12</h2><p class="muted">נבחרו ' + num(picks().length) + " מתוך " + num(T.stops.filter(function (x) { return x.hotels; }).length) + ".</p>"
       + (next ? '<p>הבא בלי בחירה: <b>' + esc(next.name) + "</b></p><button class=\"chip on\" data-go=\"stay\" type=\"button\">לבחור מלון</button>" : '<p>יש בחירה בכל יעד. עדיין לא הוזמן כלום.</p>')
@@ -185,7 +187,7 @@
       return '<button type="button" class="chip' + (day.date === S.day ? " on" : "") + '" data-day="' + day.date + '">' + esc(shortDate(day.date)) + "</button>";
     }).join("") + "</div>";
     var cta = '<p style="margin:10px 0 0"><button type="button" class="chip on" data-stop="' + esc(s.id) + '">' + (s.hotels ? "לבחירת לינה" : "ליום המלא") + "</button></p>";
-    var card = '<section class="card explainer" style="--c:' + s.tone + '"><p class="kicker" style="color:' + s.tone + '">' + esc(area + s.who) + '</p><div class="row"><h2>' + esc(s.name) + '</h2><span class="when" style="--c:' + s.tone + '">' + rangeHtml(s) + (nights ? " · " + esc(nights) : "") + '</span></div><p class="about">' + esc(ABOUT[s.id] || "") + '</p>' + (s.note ? '<p class="warn">' + esc(s.note) + "</p>" : "") + '<p class="muted">' + esc(stayLine(s)) + "</p>" + cta + "</section>";
+    var card = '<section class="card explainer" style="--c:' + toneOf(s) + '"><p class="kicker" style="color:' + toneOf(s) + '">' + esc(area + s.who) + '</p><div class="row"><h2>' + esc(s.name) + '</h2><span class="when" style="--c:' + toneOf(s) + '">' + rangeHtml(s) + (nights ? " · " + esc(nights) : "") + '</span></div><p class="about">' + esc(ABOUT[s.id] || "") + '</p>' + (s.note ? '<p class="warn">' + esc(s.note) + "</p>" : "") + '<p class="muted">' + esc(stayLine(s)) + "</p>" + cta + "</section>";
     return { card: card, rest: chips + (d ? dayCard(d) : "") };
   }
 
@@ -196,7 +198,7 @@
       var last = i === T.stops.length - 1;
       var mode = LEG_MODE[s.id] || "road";
       var leg = inboundText(s);
-      return '<button type="button" class="tnode' + (on ? " on" : "") + '" data-focus="' + esc(s.id) + '" style="--c:' + s.tone + '"' + (on ? ' aria-current="true"' : "") + '><span class="dotcol"><i class="dot"></i>' + (last ? "" : '<i class="stem"></i>') + '</span><span><span class="when" style="--c:' + s.tone + '">' + rangeHtml(s) + '</span> <span class="mode ' + mode + '">' + MODE_NAME[mode] + '</span><b>' + esc(s.name) + '</b><span class="sub">' + esc(stayLine(s)) + "</span>" + (leg ? '<span class="leg" title="' + esc(leg) + '">' + esc(leg) + "</span>" : "") + "</span></button>";
+      return '<button type="button" class="tnode' + (on ? " on" : "") + '" data-focus="' + esc(s.id) + '" style="--c:' + toneOf(s) + '"' + (on ? ' aria-current="true"' : "") + '><span class="dotcol"><i class="dot"></i>' + (last ? "" : '<i class="stem"></i>') + '</span><span><span class="when" style="--c:' + toneOf(s) + '">' + rangeHtml(s) + '</span> <span class="mode ' + mode + '">' + MODE_NAME[mode] + '</span><b>' + esc(s.name) + '</b><span class="sub">' + esc(stayLine(s)) + "</span>" + (leg ? '<span class="leg" title="' + esc(leg) + '">' + esc(leg) + "</span>" : "") + "</span></button>";
     }).join("") + "</div>";
   }
 
@@ -222,7 +224,7 @@
   function pinIcon(s, on) {
     return window.L.divIcon({
       className: "pin" + (on ? " on" : ""),
-      html: '<span class="orbpin" style="--c:' + s.tone + ";width:" + (on ? 18 : 14) + "px;height:" + (on ? 18 : 14) + "px;display:block;border-radius:50%;background:" + s.tone + ";box-shadow:0 0 0 " + (on ? 6 : 4) + "px " + s.tone + "55,0 0 16px " + s.tone + '"></span>',
+      html: '<span class="orbpin" style="--c:' + toneOf(s) + ";width:" + (on ? 18 : 14) + "px;height:" + (on ? 18 : 14) + "px;display:block;border-radius:50%;background:" + toneOf(s) + ";box-shadow:0 0 0 " + (on ? 6 : 4) + "px " + toneOf(s) + "55,0 0 16px " + toneOf(s) + '"></span>',
       iconSize: [on ? 18 : 14, on ? 18 : 14],
       iconAnchor: [on ? 9 : 7, on ? 9 : 7]
     });
@@ -277,7 +279,7 @@
       mapApi.stops[s.id] = marker;
       (daysByStop[s.id] || []).forEach(function (d, i, arr) {
         var dot = window.L.circleMarker(ring(COORDS[s.id], i, arr.length), {
-          radius: 3.5, color: s.tone, weight: 1, fillColor: "#ffffff", fillOpacity: 0.8, opacity: 0.95
+          radius: 3.5, color: toneOf(s), weight: 1, fillColor: "#ffffff", fillOpacity: 0.8, opacity: 0.95
         });
         dot.on("click", function () {
           S.focus = s.id;
@@ -296,10 +298,10 @@
       if (prev) {
         var mode = LEG_MODE[s.id] || "road";
         var style = mode === "flight"
-          ? { color: "#7ee7ff", weight: 2.5, dashArray: "7 8", opacity: 0.95 }
+          ? { color: "#2fbfa8", weight: 2.5, dashArray: "7 8", opacity: 0.95 }
           : mode === "ferry"
-            ? { color: "#ff9eb5", weight: 2.5, dashArray: "2 8", opacity: 0.95 }
-            : { color: "#f6c453", weight: 3, opacity: 0.95 };
+            ? { color: "#ff6a3d", weight: 2.5, dashArray: "2 8", opacity: 0.95 }
+            : { color: "#ffb15a", weight: 3, opacity: 0.95 };
         style.interactive = false;
         window.L.polyline([COORDS[prev], COORDS[s.id]], style).addTo(map);
       }
@@ -380,9 +382,9 @@
     var blocks = T.stops.filter(function (s) { return s.hotels; }).map(function (s) {
       var cards = s.hotels.map(function (h) {
         var on = S.hotels[s.id] === h.name;
-        return '<button type="button" class="hcard' + (on ? " on" : "") + '" style="--c:' + s.tone + '" data-pick="' + esc(s.id) + '" data-name="' + esc(h.name) + '" aria-pressed="' + on + '"><span class="tier">' + esc(h.tier) + (h.claude ? " · אצל קלוד" : "") + (on ? " · נבחר" : "") + '</span><b>' + esc(h.name) + '</b><span class="price">' + num(h.ils) + ' ₪ · ' + num(h.thb) + ' באט</span><span class="muted">ציון ' + esc(h.rating) + " · " + esc(h.meta) + '</span></button>';
+        return '<button type="button" class="hcard' + (on ? " on" : "") + '" style="--c:' + toneOf(s) + '" data-pick="' + esc(s.id) + '" data-name="' + esc(h.name) + '" aria-pressed="' + on + '"><span class="tier">' + esc(h.tier) + (h.claude ? " · אצל קלוד" : "") + (on ? " · נבחר" : "") + '</span><b>' + esc(h.name) + '</b><span class="price">' + num(h.ils) + ' ₪ · ' + num(h.thb) + ' באט</span><span class="muted">ציון ' + esc(h.rating) + " · " + esc(h.meta) + '</span></button>';
       }).join("");
-      return '<section class="card"><div class="row"><h2>' + esc(s.name) + '</h2><span class="when" style="--c:' + s.tone + '">' + esc(s.nights === 1 ? "לילה" : s.nights + " לילות") + "</span></div>" + (s.note ? '<p class="warn">' + esc(s.note) + "</p>" : "") + '<div class="hotels">' + cards + "</div></section>";
+      return '<section class="card"><div class="row"><h2>' + esc(s.name) + '</h2><span class="when" style="--c:' + toneOf(s) + '">' + esc(s.nights === 1 ? "לילה" : s.nights + " לילות") + "</span></div>" + (s.note ? '<p class="warn">' + esc(s.note) + "</p>" : "") + '<div class="hotels">' + cards + "</div></section>";
     }).join("");
     return '<section class="card"><h2>בוחרים, לא מזמינים</h2><p class="muted">מחיר לכל השהייה, לשניים, מבוקינג ב־29/11, כולל הערכת מסים. הבחירה נשמרת בטלפון הזה ומעדכנת את היום ואת הכסף.</p></section>' + blocks;
   }
