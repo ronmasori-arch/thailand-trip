@@ -499,6 +499,7 @@
   var enrichedLoading = {};
   var stayMapApi = null;
   var stayHotelsForMap = null;
+  var stayMeta = null;
   var BEDS = [
     ["all", "כל המיטות"],
     ["strict twin", "שתי מיטות יחיד"],
@@ -556,6 +557,18 @@
     if (h.free_cancellation_alt && h.free_cancellation_alt.until) return "במחיר הזה בלי ביטול חינם. חדר אחר עם ביטול חינם עד " + enDate(h.free_cancellation_alt.until);
     return "בלי ביטול חינם";
   }
+  function stayTotal(h) {
+    if (h.total_thb != null) return h.total_thb;
+    if (h.total_thb_3_nights != null) return h.total_thb_3_nights;
+    return null;
+  }
+  function stayNights(h, meta) {
+    if (h.nights != null) return h.nights;
+    if (meta && meta.nights != null) return meta.nights;
+    if (meta && meta.dates && meta.dates.nights != null) return meta.dates.nights;
+    return null;
+  }
+  function enrichedHotels(data) { return (data && (data.hotels || data.options)) || []; }
   function filterEnriched(hotels, stopId) {
     var idx = catalogIndex(stopId);
     var list = hotels.filter(function (h) {
@@ -563,23 +576,37 @@
       var cat = idx[slug];
       if (S.lodgeCat && S.lodgeCat !== "all" && (!cat || cat.category !== S.lodgeCat)) return false;
       if (S.lodgeRec && !(cat && cat.recommended)) return false;
-      if (S.lodgePrice && h.total_thb_3_nights == null) return false;
+      if (S.lodgePrice && stayTotal(h) == null) return false;
       if (S.lodgeBeds && S.lodgeBeds !== "all" && h.beds_note !== S.lodgeBeds) return false;
       if (S.lodgeRate8 && !(h.rating != null && Number(h.rating) >= 8)) return false;
       return true;
     });
-    list.sort(function (a, b) { return a.total_thb_3_nights - b.total_thb_3_nights; });
+    list.sort(function (a, b) {
+      var at = stayTotal(a), bt = stayTotal(b);
+      if (at == null) return 1;
+      if (bt == null) return -1;
+      return at - bt;
+    });
     return list;
   }
-  function enrichedCard(h) {
+  function priceBits(h, meta) {
+    var total = stayTotal(h), nights = stayNights(h, meta), html = "";
+    if (total != null && nights != null) html += '<p class="price"><bdi class="num">' + Number(total).toLocaleString("en-US") + "</bdi> ฿ לכל " + nights + " הלילות</p>";
+    else if (total != null) html += '<p class="price"><bdi class="num">' + Number(total).toLocaleString("en-US") + "</bdi> ฿</p>";
+    if (h.per_night_thb != null) html += '<p class="price"><bdi class="num">' + Number(h.per_night_thb).toLocaleString("en-US") + "</bdi> ฿ ללילה</p>";
+    return html;
+  }
+  function enrichedCard(h, meta) {
     var beds = BED_HE[h.beds_note] || h.beds_note;
     var rate = h.rating == null ? "" : '<span class="badge rate"><span class="num">' + esc(String(h.rating)) + "</span></span>";
-    var price = '<p class="price" dir="ltr"><span class="num">' + Number(h.total_thb_3_nights).toLocaleString("en-US") + '</span> ฿ · <span class="num">' + Number(h.per_night_thb).toLocaleString("en-US") + "</span> ฿ ללילה</p>";
+    var price = priceBits(h, meta);
     return '<article class="pcard" id="pcard-' + esc(h.slug) + '"><img class="pphoto" src="' + esc(h.image_url) + '" alt="" loading="lazy" decoding="async" width="640" height="360"><div class="pbody"><div class="prow"><h3>' + esc(h.name) + "</h3>" + rate + "</div>" + price + "<p>" + esc(beds) + "</p><p>" + esc(cancelText(h)) + "</p>" + (h.taxes_note ? '<p class="muted">' + esc(h.taxes_note) + "</p>" : "") + '<div class="lactions"><a class="book" href="' + esc(h.booking_url) + '" target="_blank" rel="noopener">לסגירה בבוקינג</a><a class="mapbtn" data-pin="' + esc(h.slug) + '" href="' + esc(h.maps_url) + '" target="_blank" rel="noopener">במפה</a><a class="mapbtn" href="' + esc(h.nav_url) + '" target="_blank" rel="noopener">ניווט</a></div></div></article>';
   }
   function enrichedStay(st, data) {
-    var list = filterEnriched(data.hotels || [], st.stop_id);
-    stayHotelsForMap = data.hotels || [];
+    var all = enrichedHotels(data);
+    var list = filterEnriched(all, st.stop_id);
+    stayHotelsForMap = all;
+    stayMeta = data.meta || null;
     var cats = '<div class="chips">' + LODGE_CATS.map(function (c) {
       return '<button type="button" class="chip' + (S.lodgeCat === c[0] ? " on" : "") + '" data-lcat="' + c[0] + '">' + c[1] + "</button>";
     }).join("") + "</div>";
@@ -588,11 +615,13 @@
     }).join("") + "</div>";
     var filters = '<div class="chips"><button type="button" class="chip' + (S.lodgeRec ? " on" : "") + '" data-lfilter="rec">מומלץ ברשת</button><button type="button" class="chip' + (S.lodgePrice ? " on" : "") + '" data-lfilter="price">יש מחיר</button><button type="button" class="chip' + (S.lodgeRate8 ? " on" : "") + '" data-lfilter="rate">דירוג 8+</button><span class="muted">ממוין לפי מחיר</span></div>';
     var search = st.booking_search_url ? '<p><a class="book" href="' + esc(st.booking_search_url) + '" target="_blank" rel="noopener">עוד בבוקינג</a></p>' : "";
-    var cards = list.length ? list.map(enrichedCard).join("") : '<p class="muted">אין אפשרויות בסינון הזה.</p>';
-    return '<section class="card"><p class="kicker">מעודכן ל־30/11/2026</p><div class="row"><h2>' + esc(st.name) + '</h2><span class="when">' + esc(String(data.meta && data.meta.count || list.length)) + ' מקומות</span></div><p class="muted">המחירים נראו ב־30/11/2026. בדרך כלל לא כוללים מע״מ 7% ומס עירוני 1%.</p>' + search + '</section>' + cats + beds + filters + '<div class="map-wrap staymap"><div id="staymap" role="application" aria-label="מפת מלונות פוקט"></div></div>' + cards;
+    var cards = list.length ? list.map(function (h) { return enrichedCard(h, data.meta); }).join("") : '<p class="muted">אין אפשרויות בסינון הזה.</p>';
+    return '<section class="card"><p class="kicker">מעודכן ל־30/11/2026</p><div class="row"><h2>' + esc(st.name) + '</h2><span class="when">' + esc(String((data.meta && data.meta.count) || all.length)) + ' מקומות</span></div><p class="muted">המחירים נראו ב־30/11/2026. בדרך כלל לא כוללים מע״מ 7% ומס עירוני 1%.</p>' + search + '</section>' + cats + beds + filters + '<div class="map-wrap staymap"><div id="staymap" role="application" aria-label="' + esc("מפת " + st.name) + '"></div></div>' + cards;
   }
   function stayPopup(h) {
-    var price = Number(h.total_thb_3_nights).toLocaleString("en-US") + " ฿";
+    var nights = stayNights(h, stayMeta);
+    var total = stayTotal(h);
+    var price = total == null ? "" : Number(total).toLocaleString("en-US") + " ฿" + (nights != null ? " לכל " + nights + " הלילות" : "");
     return '<div class="spop" dir="rtl"><img src="' + esc(h.image_url) + '" alt="" width="220" height="124"><b>' + esc(h.name) + '</b><p dir="ltr">' + price + '</p><p class="spop-links"><a href="' + esc(h.booking_url) + '" target="_blank" rel="noopener">לסגירה בבוקינג</a><a href="' + esc(h.maps_url) + '" target="_blank" rel="noopener">במפה</a><a href="' + esc(h.nav_url) + '" target="_blank" rel="noopener">ניווט</a></p></div>';
   }
   function loadCluster(cb) {
@@ -699,7 +728,7 @@
     if (enriched === undefined) {
       return stops + '<section class="card"><h2>' + esc(st.name) + '</h2><p class="muted">טוען את מפת הלינה.</p></section>';
     }
-    if (enriched && enriched.hotels) {
+    if (enriched && (enriched.hotels || enriched.options)) {
       return stops + enrichedStay(st, enriched) + addDestForm() + '<section class="card"><h2>בוחרים, לא מזמינים</h2><p class="muted">מחיר לכל השהייה, לשניים, מבוקינג ב־29/11, כולל הערכת מסים. הבחירה נשמרת בטלפון הזה ומעדכנת את היום ואת הכסף.</p></section>' + legacy;
     }
     var list = lodgeOptions(st);
