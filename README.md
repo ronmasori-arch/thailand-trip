@@ -12,7 +12,7 @@ A stop with a file at `data/lodging/<stopid>.json` shows that file’s hotels an
 
 ## Planner
 
-`web/` is the Hebrew planner. It deploys from this branch only. The static site on main stays as it is until this is merged.
+`web/` is the Hebrew planner. Vercel builds it with `npm run build` and publishes `web/dist`.
 
 Apply the database yourself, in this order, in the Supabase SQL editor:
 
@@ -21,14 +21,14 @@ Apply the database yourself, in this order, in the Supabase SQL editor:
 3. Edit `owner_email` at the top of `supabase/seed/thailand_trip.sql`.
 4. `supabase/seed/thailand_trip.sql`
 
-Re-running either file updates the same rows. Affiliate ids in `web/src/lib/partners.js` are empty on purpose.
+Re-running either file updates the same rows. Affiliate ids in `web/src/lib/partners.js` are empty on purpose. Lodging for Ao Nang, Samui, Koh Tao, and Bangkok Sukhumvit is in `data/lodging/` and in the planner bundle.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Serve this folder from its root:
+The earlier static files are still in the repo. Serve them from the folder root:
 
 ```bash
 python3 -m http.server 4173
