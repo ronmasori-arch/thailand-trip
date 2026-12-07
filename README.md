@@ -8,7 +8,25 @@ The route screen is a map of Thailand (Leaflet, OpenStreetMap tiles). Pins are g
 
 The lodging tab loads `lodging.js` when it opens. Those prices stay in THB. Choosing one updates the day and the money screen. "הוסף יעד" opens a prefilled GitHub issue. The repository needs a `destination` label for that issue to be tagged.
 
-A stop with a file at `data/lodging/<stopid>.json` shows that file’s hotels and map in the lodging tab. Phuket, Phi Phi, Baan Tai, and Haad Rin are included. The price line is the stay total for however many nights the file records.
+A stop with a file at `data/lodging/<stopid>.json` shows that file’s hotels and map in the lodging tab. Phuket, Phi Phi, Ao Nang, Baan Tai, Koh Tao, Haad Rin, Samui, and Bangkok Sukhumvit are included. Koh Tao and Bangkok Sukhumvit prices were captured on 30/11/2026. The price line is the stay total for however many nights the file records.
+
+## Planner
+
+`web/` is the Hebrew planner. It deploys from this branch only. The static site on main stays as it is until this is merged.
+
+Apply the database yourself, in this order, in the Supabase SQL editor:
+
+1. `supabase/migrations/0001_init.sql`
+2. Sign in once with a magic link so your user exists.
+3. Edit `owner_email` at the top of `supabase/seed/thailand_trip.sql`.
+4. `supabase/seed/thailand_trip.sql`
+
+Re-running either file updates the same rows. Affiliate ids in `web/src/lib/partners.js` are empty on purpose.
+
+```bash
+npm install
+npm run dev
+```
 
 Serve this folder from its root:
 
