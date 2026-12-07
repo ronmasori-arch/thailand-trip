@@ -6,13 +6,15 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { esc } from "../lib/format.js";
 
-export default function ClusterMap({ points, focusId }) {
+export default function ClusterMap({ points, focusId, onPick }) {
   const node = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const markersRef = useRef(new Map());
   const pointsRef = useRef(points);
+  const onPickRef = useRef(onPick);
   pointsRef.current = points;
+  onPickRef.current = onPick;
   const key = points.map((point) => `${point.id}:${point.lat}:${point.lng}`).join("|");
 
   useEffect(() => {
@@ -45,6 +47,7 @@ export default function ClusterMap({ points, focusId }) {
       });
       const html = `<strong>${esc(point.title || "")}</strong>${point.detail ? `<br>${esc(point.detail)}` : ""}`;
       marker.bindPopup(html);
+      marker.on("click", () => onPickRef.current?.(point.id));
       group.addLayer(marker);
       markers.set(point.id, marker);
       bounds.push([Number(point.lat), Number(point.lng)]);

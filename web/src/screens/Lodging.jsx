@@ -1,6 +1,52 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ClusterMap from "../components/ClusterMap.jsx";
 import { bedsHe, heDate, num } from "../lib/format.js";
+import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
+
+function HotelCard({ option, onMap, parallax }) {
+  const ref = useRef(null);
+  const img = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    const photo = img.current;
+    if (!parallax || !node || !photo || reducedMotion()) return undefined;
+    let ctx;
+    let dead = false;
+    gsapWithScroll().then(({ gsap }) => {
+      if (dead) return;
+      ctx = gsap.context(() => {
+        gsap.to(photo, {
+          yPercent: 14,
+          ease: "none",
+          scrollTrigger: { trigger: node, start: "top bottom", end: "bottom top", scrub: true },
+        });
+      });
+    });
+    return () => {
+      dead = true;
+      ctx?.revert();
+    };
+  }, [parallax]);
+  return (
+    <article ref={ref} className="stay hotel" id={`hotel-${option.id}`}>
+      {option.image ? <img ref={img} src={option.image} alt="" loading="lazy" /> : <div className="wash" />}
+      <div className="stay-body frost">
+        {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
+        <h3>{option.name}</h3>
+        {option.total != null ? <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p> : null}
+        {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
+        {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
+        {option.until ? <p className="muted">ביטול חינם עד {option.until}</p> : option.freeCancellation === false ? <p className="muted">בלי ביטול חינם</p> : null}
+        {option.taxes ? <p className="muted" dir="ltr">{option.taxes}</p> : null}
+        <div className="row">
+          {option.nav ? <a className="btn" href={option.nav} target="_blank" rel="noreferrer">ניווט</a> : null}
+          {option.lat != null ? <button type="button" className="btn" onClick={() => onMap(option.id)}>במפה</button> : null}
+          {option.book ? <a className="btn coral" href={option.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 const BED_OPTIONS = [
   ["", "כל המיטות"],
@@ -18,6 +64,7 @@ export default function Lodging({ trip, slug, onSlug }) {
   const [rated, setRated] = useState(false);
   const [freeOnly, setFreeOnly] = useState(false);
   const [focusId, setFocusId] = useState("");
+  const mapWrap = useRef(null);
 
   const shown = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -29,6 +76,19 @@ export default function Lodging({ trip, slug, onSlug }) {
       .slice()
       .sort((a, b) => (a.total ?? 1e12) - (b.total ?? 1e12));
   }, [options, query, beds, rated, freeOnly]);
+  const picked = shown.find((option) => option.id === focusId);
+
+  useEffect(() => {
+    if (!focusId || !mapWrap.current || reducedMotion()) return undefined;
+    let tween;
+    gsapWithScroll().then(({ gsap }) => {
+      const frame = mapWrap.current?.querySelector(".map-wrap");
+      const card = mapWrap.current?.querySelector(".map-card");
+      if (frame) tween = gsap.fromTo(frame, { scale: 0.96 }, { scale: 1, duration: 0.55, ease: "power2.out" });
+      if (card) gsap.fromTo(card, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4 });
+    });
+    return () => tween?.kill();
+  }, [focusId]);
 
   const points = shown
     .filter((option) => option.lat != null && option.lng != null)
@@ -65,31 +125,21 @@ export default function Lodging({ trip, slug, onSlug }) {
         </div>
       </section>
       {points.length ? (
-        <div className="map-wrap">
-          <ClusterMap points={points} focusId={focusId} />
+        <div className="map-stage" ref={mapWrap}>
+          <div className="map-wrap">
+            <ClusterMap points={points} focusId={focusId} onPick={(id) => setFocusId(id)} />
+          </div>
+          {picked ? (
+            <article className="map-card frost">
+              <h3>{picked.name}</h3>
+              {picked.total != null ? <p className="price"><bdi className="num">{num(picked.total)}</bdi> ฿ לכל {picked.nights} הלילות</p> : null}
+              {picked.rating != null ? <p>דירוג <bdi className="num">{picked.rating}</bdi></p> : null}
+              {picked.book ? <a className="btn coral" href={picked.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
+            </article>
+          ) : null}
         </div>
       ) : null}
-      {shown.map((option) => (
-        <article key={option.id} className="card stay">
-          {option.image ? <img src={option.image} alt="" /> : null}
-          <div className="stay-body">
-            {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
-            <h3>{option.name}</h3>
-            {option.total != null ? (
-              <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p>
-            ) : null}
-            {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
-            {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
-            {option.until ? <p className="muted">ביטול חינם עד {option.until}</p> : option.freeCancellation === false ? <p className="muted">בלי ביטול חינם</p> : null}
-            {option.taxes ? <p className="muted" dir="ltr">{option.taxes}</p> : null}
-            <div className="row">
-              {option.nav ? <a className="btn" href={option.nav} target="_blank" rel="noreferrer">ניווט</a> : null}
-              {option.lat != null ? <button type="button" className="btn" onClick={() => setFocusId(option.id)}>במפה</button> : null}
-              {option.book ? <a className="btn coral" href={option.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
-            </div>
-          </div>
-        </article>
-      ))}
+      {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} />)}
       {!shown.length && (stop.plan || []).length ? (
         <section className="card stack">
           <h2>רשימה קצרה מהמסלול</h2>

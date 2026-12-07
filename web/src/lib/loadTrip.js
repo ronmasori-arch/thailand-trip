@@ -1,0 +1,129 @@
+import thailand from "../data/thailand.json";
+import { supabase } from "./supabase.js";
+
+function fromBundle() {
+  const bookings = thailand.stops
+    .filter((stop) => stop.state === "booked" && stop.line)
+    .map((stop) => ({
+      id: stop.id,
+      type: stop.slug === "out" || stop.slug === "home" ? "flight" : "lodging",
+      status: "booked",
+      title: stop.line,
+      link: null,
+      price: null,
+      currency: null,
+      notes: stop.who || null,
+    }));
+  const places = thailand.stops
+    .filter((stop) => stop.lat != null && stop.lng != null)
+    .map((stop) => ({
+      id: stop.id,
+      name: stop.name,
+      kind: "stop",
+      link: null,
+      notes: stop.line || null,
+      lat: stop.lat,
+      lng: stop.lng,
+    }));
+  return { ...thailand, bookings, places, documents: [], source: "bundle" };
+}
+
+function hotelFromRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    total: row.total_thb,
+    nights: row.nights,
+    perNight: row.per_night_thb,
+    rating: row.rating,
+    beds: row.beds,
+    bedsNote: row.beds_note,
+    freeCancellation: row.free_cancellation,
+    until: row.free_cancellation_until,
+    taxes: row.taxes_note,
+    area: row.area,
+    lat: row.lat,
+    lng: row.lng,
+    image: row.image_url,
+    maps: row.maps_url,
+    nav: row.nav_url,
+    book: row.booking_url,
+  };
+}
+
+export function localTrip() {
+  return fromBundle();
+}
+
+export async function loadTrip(session) {
+  const fallback = fromBundle();
+  if (!session || !supabase) return fallback;
+  const { data: trips, error } = await supabase.from("trips").select("*").order("start_date", { ascending: true }).limit(1);
+  if (error || !trips?.length) return fallback;
+  const trip = trips[0];
+  const [stopsRes, actsRes, booksRes, lodgeRes, placesRes, docsRes] = await Promise.all([
+    supabase.from("stops").select("*").eq("trip_id", trip.id).order("position"),
+    supabase.from("activities").select("*").eq("trip_id", trip.id).order("position"),
+    supabase.from("bookings").select("*").eq("trip_id", trip.id).order("position"),
+    supabase.from("lodging_options").select("id,stop_id,name,total_thb,nights,per_night_thb,rating,beds,beds_note,free_cancellation,free_cancellation_until,taxes_note,area,lat,lng,image_url,maps_url,nav_url,booking_url,source,position").eq("trip_id", trip.id).eq("source", "enriched").order("position"),
+    supabase.from("places").select("*").eq("trip_id", trip.id).order("position"),
+    supabase.from("documents").select("id,kind,title,link,notes").eq("trip_id", trip.id),
+  ]);
+  if (stopsRes.error) return fallback;
+  const stops = (stopsRes.data || []).map((stop) => ({
+    id: stop.id,
+    slug: stop.slug,
+    name: stop.name,
+    place: stop.place,
+    arriveOn: stop.arrive_on,
+    departOn: stop.depart_on,
+    nights: stop.nights,
+    lat: stop.lat,
+    lng: stop.lng,
+    state: stop.state,
+    who: stop.who,
+    line: stop.line,
+    notes: stop.notes,
+    seenOn: null,
+    lodgingCount: 0,
+    plan: [],
+  }));
+  const byId = Object.fromEntries(stops.map((stop) => [stop.id, stop]));
+  const lodging = {};
+  for (const row of lodgeRes.data || []) {
+    const stop = byId[row.stop_id];
+    if (!stop) continue;
+    lodging[stop.slug] = lodging[stop.slug] || [];
+    lodging[stop.slug].push(hotelFromRow(row));
+  }
+  for (const stop of stops) stop.lodgingCount = (lodging[stop.slug] || []).length;
+  const daysMap = new Map();
+  for (const row of actsRes.data || []) {
+    const key = row.day || "undated";
+    if (!daysMap.has(key)) daysMap.set(key, { date: row.day, stop: byId[row.stop_id]?.slug || "", items: [] });
+    daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title });
+  }
+  return {
+    id: trip.id,
+    title: trip.title,
+    destination: trip.destination,
+    start: trip.start_date,
+    end: trip.end_date,
+    members: fallback.members,
+    stops,
+    lodging,
+    days: [...daysMap.values()],
+    money: fallback.money,
+    visa: fallback.visa,
+    nye: fallback.nye,
+    tasks: fallback.tasks,
+    bookings: (booksRes.data || []).map((row) => ({
+      id: row.id, type: row.type, status: row.status, title: row.title, link: row.link, price: row.price, currency: row.currency, notes: row.notes,
+    })),
+    places: (placesRes.data || []).map((row) => ({
+      id: row.id, name: row.name, kind: row.kind, link: row.link, notes: row.notes, lat: row.lat, lng: row.lng,
+    })),
+    documents: (docsRes.data || []).filter((row) => row.link),
+    source: "db",
+  };
+}
