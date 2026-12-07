@@ -1,0 +1,14 @@
+{
+  "name": "Daily Traveling",
+  "short_name": "Daily Traveling",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e4a52",
+  "theme_color": "#0e4a52",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -49,7 +49,7 @@ export default function Trips({ session, onOpen }) {
     <div className="stack">
       <section className="card hero">
         <p className="kicker">הטיולים שלי</p>
-        <h2>תאילנד קודם</h2>
+        <h2>Daily Traveling</h2>
         <p className="muted">הטיול הראשון נטען מהנתונים שכבר באתר. שמירה לחשבון תעבוד אחרי הרצת ה־SQL וכניסה.</p>
       </section>
       <button type="button" className="card trip-row" onClick={onOpen}>

@@ -68,7 +68,7 @@ export default function App() {
       </div>
       <header className="top">
         <div className="brandrow">
-          <p className="brand">תאילנד קודם</p>
+          <p className="brand">Daily Traveling</p>
           <button type="button" className="text" onClick={() => go("/login")}>{session ? "חשבון" : "כניסה"}</button>
         </div>
         <h1>טיולים</h1>
