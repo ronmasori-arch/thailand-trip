@@ -1,0 +1,103 @@
+import { useMemo, useState } from "react";
+import ClusterMap from "../components/ClusterMap.jsx";
+import { bedsHe, heDate, num } from "../lib/format.js";
+
+const BED_OPTIONS = [
+  ["", "כל המיטות"],
+  ["strict twin", "שתי מיטות יחיד"],
+  ["two rooms", "שני חדרים"],
+  ["separate beds (not all single)", "מיטות נפרדות"],
+  ["Double or Twin (bed type subject to availability)", "זוגי או טווין לפי זמינות"],
+];
+
+export default function Lodging({ trip, slug, onSlug }) {
+  const stop = trip.stops.find((item) => item.slug === slug) || trip.stops.find((item) => item.lodgingCount) || trip.stops[0];
+  const options = trip.lodging[stop.slug] || [];
+  const [query, setQuery] = useState("");
+  const [beds, setBeds] = useState("");
+  const [rated, setRated] = useState(false);
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [focusId, setFocusId] = useState("");
+
+  const shown = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return options
+      .filter((option) => !text || option.name.toLowerCase().includes(text) || (option.area || "").toLowerCase().includes(text))
+      .filter((option) => !beds || option.bedsNote === beds)
+      .filter((option) => !rated || Number(option.rating) >= 8)
+      .filter((option) => !freeOnly || option.freeCancellation)
+      .slice()
+      .sort((a, b) => (a.total ?? 1e12) - (b.total ?? 1e12));
+  }, [options, query, beds, rated, freeOnly]);
+
+  const points = shown
+    .filter((option) => option.lat != null && option.lng != null)
+    .map((option) => ({
+      id: option.id,
+      lat: option.lat,
+      lng: option.lng,
+      title: option.name,
+      detail: option.total != null ? `${num(option.total)} THB` : "",
+    }));
+
+  return (
+    <div className="stack">
+      <div className="chips scroll">
+        {trip.stops.filter((item) => item.lodgingCount || (item.plan || []).length).map((item) => (
+          <button key={item.slug} type="button" className={item.slug === stop.slug ? "chip on" : "chip"} onClick={() => { setFocusId(""); onSlug(item.slug); }}>{item.name}</button>
+        ))}
+      </div>
+      <section className="card">
+        <p className="kicker">{stop.seenOn ? `נראה ב־${heDate(stop.seenOn)}` : "לינה"}</p>
+        <div className="row">
+          <h2>{stop.name}</h2>
+          <span>{shown.length} מקומות</span>
+        </div>
+        <p className="muted">המחיר הוא סה״כ השהות מהקובץ{stop.seenOn ? <>, נראה ב־<bdi className="num">{heDate(stop.seenOn)}</bdi></> : null}. בדרך כלל בלי מע״מ 7% ומס עירוני 1%.</p>
+        {stop.slug === "tao" || stop.slug === "bkk2" ? <p className="muted">מחירי קו טאו ובנגקוק סוחומוויט נקלטו ב־30/11/2026.</p> : null}
+        <div className="filters">
+          <input placeholder="חיפוש" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select value={beds} onChange={(event) => setBeds(event.target.value)}>
+            {BED_OPTIONS.map(([value, label]) => <option key={value || "all"} value={value}>{label}</option>)}
+          </select>
+          <label className="check"><input type="checkbox" checked={rated} onChange={(event) => setRated(event.target.checked)} /> דירוג 8+</label>
+          <label className="check"><input type="checkbox" checked={freeOnly} onChange={(event) => setFreeOnly(event.target.checked)} /> ביטול חינם</label>
+        </div>
+      </section>
+      {points.length ? (
+        <div className="map-wrap">
+          <ClusterMap points={points} focusId={focusId} />
+        </div>
+      ) : null}
+      {shown.map((option) => (
+        <article key={option.id} className="card stay">
+          {option.image ? <img src={option.image} alt="" /> : null}
+          <div className="stay-body">
+            {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
+            <h3>{option.name}</h3>
+            {option.total != null ? (
+              <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p>
+            ) : null}
+            {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
+            {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
+            {option.until ? <p className="muted">ביטול חינם עד {option.until}</p> : option.freeCancellation === false ? <p className="muted">בלי ביטול חינם</p> : null}
+            {option.taxes ? <p className="muted" dir="ltr">{option.taxes}</p> : null}
+            <div className="row">
+              {option.nav ? <a className="btn" href={option.nav} target="_blank" rel="noreferrer">ניווט</a> : null}
+              {option.lat != null ? <button type="button" className="btn" onClick={() => setFocusId(option.id)}>במפה</button> : null}
+              {option.book ? <a className="btn coral" href={option.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
+            </div>
+          </div>
+        </article>
+      ))}
+      {!shown.length && (stop.plan || []).length ? (
+        <section className="card stack">
+          <h2>רשימה קצרה מהמסלול</h2>
+          {stop.plan.map((hotel) => (
+            <p key={hotel.name}><strong>{hotel.name}</strong> · {hotel.tier} · <bdi className="num">{num(hotel.total)}</bdi> ฿ · {hotel.meta}</p>
+          ))}
+        </section>
+      ) : null}
+    </div>
+  );
+}
