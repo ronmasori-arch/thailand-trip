@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ClusterMap from "../components/ClusterMap.jsx";
 import { bedsHe, heDate, num } from "../lib/format.js";
+import { heroFor } from "../lib/heroes.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 
 function HotelCard({ option, onMap, parallax }) {
@@ -100,8 +101,23 @@ export default function Lodging({ trip, slug, onSlug }) {
       detail: option.total != null ? `${num(option.total)} THB` : "",
     }));
 
+  const banner = useRef(null);
+  useEffect(() => {
+    const image = banner.current;
+    if (!image || reducedMotion()) return undefined;
+    let tween;
+    gsapWithScroll().then(({ gsap }) => {
+      tween = gsap.fromTo(image, { scale: 1 }, { scale: 1.08, duration: 14, ease: "none" });
+    });
+    return () => tween?.kill();
+  }, [stop.slug]);
+
   return (
     <div className="stack">
+      <section className="stop-hero">
+        <img ref={banner} src={heroFor(stop)} alt="" />
+        <h2>{stop.name}</h2>
+      </section>
       <div className="chips scroll">
         {trip.stops.filter((item) => item.lodgingCount || (item.plan || []).length).map((item) => (
           <button key={item.slug} type="button" className={item.slug === stop.slug ? "chip on" : "chip"} onClick={() => { setFocusId(""); onSlug(item.slug); }}>{item.name}</button>

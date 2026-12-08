@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { heDate } from "../lib/format.js";
+import { heroFor } from "../lib/heroes.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 
 const PALETTES = [
@@ -13,31 +14,30 @@ const PALETTES = [
   ["#241c18", "#e0b56a"],
 ];
 
-function hero(trip, stop) {
-  return (trip.lodging[stop.slug] || []).find((item) => item.image)?.image || "";
-}
-
 export default function Destinations({ trip, onLodging }) {
   const stops = trip.stops;
-  const [index, setIndex] = useState(() => Math.max(0, stops.findIndex((stop) => stop.lodgingCount)));
+  const [index, setIndex] = useState(0);
   const root = useRef(null);
+  const photoRef = useRef(null);
   const startX = useRef(0);
   const stop = stops[index] || stops[0];
   const [bg, gold] = PALETTES[index % PALETTES.length];
-  const photo = hero(trip, stop);
+  const photo = heroFor(stop);
 
   useEffect(() => {
     const node = root.current;
+    const image = photoRef.current;
     if (!node || reducedMotion()) return undefined;
     let killed = false;
-    let tween;
+    const tweens = [];
     gsapWithScroll().then(({ gsap }) => {
       if (killed) return;
-      tween = gsap.fromTo(node.querySelectorAll(".rise"), { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.06 });
+      tweens.push(gsap.fromTo(node.querySelectorAll(".rise"), { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.06 }));
+      if (image) tweens.push(gsap.fromTo(image, { scale: 1 }, { scale: 1.08, duration: 14, ease: "none" }));
     });
     return () => {
       killed = true;
-      tween?.kill();
+      tweens.forEach((tween) => tween.kill());
     };
   }, [index]);
 
@@ -59,7 +59,8 @@ export default function Destinations({ trip, onLodging }) {
       onPointerDown={(event) => { startX.current = event.clientX; }}
       onPointerUp={endSwipe}
     >
-      {photo ? <img className="dest-photo rise" src={photo} alt="" loading={index === 0 ? "eager" : "lazy"} /> : <div className="dest-photo wash" />}
+      {photo ? <img ref={photoRef} className="dest-photo" src={photo} alt="" /> : <div className="dest-photo wash" />}
+      {stops[index + 1] ? <img className="dest-preload" src={heroFor(stops[index + 1])} alt="" loading="lazy" /> : null}
       <p className="watermark rise" aria-hidden="true">{stop.name}</p>
       <div className="dest-copy">
         <p className="eyebrow rise">{String(index + 1).padStart(2, "0")} / {String(stops.length).padStart(2, "0")}</p>
