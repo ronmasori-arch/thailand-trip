@@ -45,6 +45,31 @@ export default function Destinations({ trip, onLodging }) {
     setIndex(Math.max(0, Math.min(stops.length - 1, next)));
   }
 
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return undefined;
+    function onKey(event) {
+      if (event.key === "ArrowLeft" || event.key === "ArrowDown") go(index + 1);
+      if (event.key === "ArrowRight" || event.key === "ArrowUp") go(index - 1);
+    }
+    let locked = 0;
+    function onWheel(event) {
+      event.preventDefault();
+      const now = Date.now();
+      if (now - locked < 550) return;
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      if (Math.abs(delta) < 12) return;
+      locked = now;
+      go(delta > 0 ? index + 1 : index - 1);
+    }
+    window.addEventListener("keydown", onKey);
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      node.removeEventListener("wheel", onWheel);
+    };
+  }, [index, stops.length]);
+
   function endSwipe(event) {
     const dx = event.clientX - startX.current;
     if (dx < -48) go(index + 1);
@@ -61,6 +86,8 @@ export default function Destinations({ trip, onLodging }) {
     >
       {photo ? <img ref={photoRef} className="dest-photo" src={photo} alt="" /> : <div className="dest-photo wash" />}
       {stops[index + 1] ? <img className="dest-preload" src={heroFor(stops[index + 1])} alt="" loading="lazy" /> : null}
+      <button type="button" className="nav-arrow prev" aria-label="הקודם" onClick={() => go(index - 1)}>‹</button>
+      <button type="button" className="nav-arrow next" aria-label="הבא" onClick={() => go(index + 1)}>›</button>
       <p className="watermark rise" aria-hidden="true">{stop.name}</p>
       <div className="dest-copy">
         <p className="eyebrow rise">{String(index + 1).padStart(2, "0")} / {String(stops.length).padStart(2, "0")}</p>

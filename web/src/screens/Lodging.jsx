@@ -140,22 +140,26 @@ export default function Lodging({ trip, slug, onSlug }) {
           <label className="check"><input type="checkbox" checked={freeOnly} onChange={(event) => setFreeOnly(event.target.checked)} /> ביטול חינם</label>
         </div>
       </section>
-      {points.length ? (
-        <div className="map-stage" ref={mapWrap}>
-          <div className="map-wrap">
-            <ClusterMap points={points} focusId={focusId} onPick={(id) => setFocusId(id)} />
-          </div>
-          {picked ? (
-            <article className="map-card frost">
-              <h3>{picked.name}</h3>
-              {picked.total != null ? <p className="price"><bdi className="num">{num(picked.total)}</bdi> ฿ לכל {picked.nights} הלילות</p> : null}
-              {picked.rating != null ? <p>דירוג <bdi className="num">{picked.rating}</bdi></p> : null}
-              {picked.book ? <a className="btn coral" href={picked.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
-            </article>
-          ) : null}
+      <div className="lodge-body">
+        <div className="lodge-list">
+          {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} />)}
         </div>
-      ) : null}
-      {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} />)}
+        {points.length ? (
+          <div className="map-stage" ref={mapWrap}>
+            <div className="map-wrap">
+              <ClusterMap points={points} focusId={focusId} onPick={(id) => setFocusId(id)} />
+            </div>
+            {picked ? (
+              <article className="map-card frost">
+                <h3>{picked.name}</h3>
+                {picked.total != null ? <p className="price"><bdi className="num">{num(picked.total)}</bdi> ฿ לכל {picked.nights} הלילות</p> : null}
+                {picked.rating != null ? <p>דירוג <bdi className="num">{picked.rating}</bdi></p> : null}
+                {picked.book ? <a className="btn coral" href={picked.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
+              </article>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       {!shown.length && (stop.plan || []).length ? (
         <section className="card stack">
           <h2>רשימה קצרה מהמסלול</h2>
