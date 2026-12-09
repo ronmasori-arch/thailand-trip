@@ -1,21 +1,29 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
-import { canEdit, saveRow } from "../lib/edit.js";
+import { canEdit, removeRow, saveRow, toast } from "../lib/edit.js";
 import { heLooseDate } from "../lib/format.js";
 import { haversine } from "../lib/geo.js";
 
-export function Journal({ trip, session }) {
+export function Journal({ trip, session, refresh }) {
   const [body, setBody] = useState("");
   return (
     <div className="stack">
       <h2>יומן</h2>
-      {(trip.journal || []).length ? (trip.journal || []).map((row) => <article key={row.id} className="card"><p>{row.body}</p></article>) : <p>אין רשומות ביומן.</p>}
+      {(trip.journal || []).length ? (trip.journal || []).map((row) => (
+        <article key={row.id} className="card">
+          <p>{row.body}</p>
+          {canEdit(trip, session) ? <button type="button" className="btn" onClick={async () => { if (await removeRow("journal_entries", row)) { toast("נמחק"); refresh?.(); } }}>מחק</button> : null}
+        </article>
+      )) : <p>אין רשומות ביומן.</p>}
       {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       {canEdit(trip, session) ? (
         <form className="card stack" onSubmit={async (event) => {
           event.preventDefault();
-          await saveRow("journal_entries", { trip_id: trip.id, body, author: session.user.id });
+          const saved = await saveRow("journal_entries", { trip_id: trip.id, body, author: session.user.id });
+          if (!saved) return;
           setBody("");
+          toast("נשמר");
+          refresh?.();
         }}>
           <label>רשומה<textarea value={body} onChange={(event) => setBody(event.target.value)} /></label>
           <button className="btn" type="submit">שמירה</button>
@@ -46,19 +54,27 @@ export function ShareView({ token }) {
   );
 }
 
-export function Reminders({ trip, session }) {
+export function Reminders({ trip, session, refresh }) {
   const [text, setText] = useState("");
   const rows = trip.reminders || [];
   return (
     <div className="stack">
       <h2>תזכורות</h2>
-      {rows.length ? rows.map((row) => <article key={row.id} className="card"><p>{row.text || row.title}</p></article>) : <p>אין תזכורות.</p>}
+      {rows.length ? rows.map((row) => (
+        <article key={row.id} className="card">
+          <p>{row.text || row.title}</p>
+          {canEdit(trip, session) ? <button type="button" className="btn" onClick={async () => { if (await removeRow("reminders", row)) { toast("נמחק"); refresh?.(); } }}>מחק</button> : null}
+        </article>
+      )) : <p>אין תזכורות.</p>}
       {canEdit(trip, session) ? (
         <form className="card stack" onSubmit={async (event) => {
           event.preventDefault();
           if (!text.trim()) return;
-          await saveRow("reminders", { trip_id: trip.id, text: text.trim(), due_at: new Date().toISOString() });
+          const saved = await saveRow("reminders", { trip_id: trip.id, text: text.trim(), due_at: new Date().toISOString() });
+          if (!saved) return;
           setText("");
+          toast("נשמר");
+          refresh?.();
         }}>
           <label>תזכורת<input value={text} onChange={(event) => setText(event.target.value)} /></label>
           <button className="btn" type="submit">שמירה</button>

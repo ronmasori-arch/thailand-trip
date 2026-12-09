@@ -119,8 +119,10 @@ export async function loadTrip(session) {
   for (const row of actsRes.data || []) {
     const key = row.day || "undated";
     if (!daysMap.has(key)) daysMap.set(key, { date: row.day, stop: byId[row.stop_id]?.slug || "", items: [] });
-    daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title, lat: row.lat, lng: row.lng, position: row.position });
+    daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title, lat: row.lat, lng: row.lng, position: row.position, link: row.link });
   }
+  const days = [...daysMap.values()].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  for (const day of days) day.items.sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || String(a.time || "").localeCompare(String(b.time || "")));
   return remember({
     id: trip.id,
     title: trip.title,
@@ -130,7 +132,7 @@ export async function loadTrip(session) {
     members: fallback.members,
     stops,
     lodging,
-    days: [...daysMap.values()],
+    days,
     money: fallback.money,
     visa: fallback.visa,
     nye: fallback.nye,
@@ -141,7 +143,9 @@ export async function loadTrip(session) {
     places: (placesRes.data || []).map((row) => ({
       id: row.id, name: row.name, kind: row.kind, link: row.link, notes: row.notes, lat: row.lat, lng: row.lng,
     })),
-    documents: (docsRes.data || []).filter((row) => row.link),
+    documents: (docsRes.data || []).map((row) => ({
+      id: row.id, kind: row.kind, title: row.title, link: row.link, notes: row.notes, file_path: row.file_path,
+    })),
     ownerId: trip.owner_id,
     memberIds: trip.member_ids || [],
     viewerIds: trip.viewer_ids || [],
@@ -155,6 +159,10 @@ export async function loadTrip(session) {
     journal: await optionalList(supabase, "journal_entries", trip.id),
     reminders: await optionalList(supabase, "reminders", trip.id),
     rooms: await optionalList(supabase, "booking_rooms", trip.id),
+    expenses: await optionalList(supabase, "expenses", trip.id),
+    splits: await optionalList(supabase, "expense_splits", trip.id),
+    checklistItems: await optionalList(supabase, "checklist_items", trip.id),
+    shares: await optionalList(supabase, "trip_shares", trip.id),
     source: "db",
   });
 }

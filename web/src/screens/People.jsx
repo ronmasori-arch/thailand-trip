@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase.js";
-import { canEdit } from "../lib/edit.js";
+import { canEdit, saveRow, toast } from "../lib/edit.js";
 
 async function sha256(value) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export default function People({ trip, session }) {
+export default function People({ trip, session, refresh }) {
   const [role, setRole] = useState("editor");
   const [email, setEmail] = useState("");
   const [link, setLink] = useState("");
@@ -41,11 +41,17 @@ export default function People({ trip, session }) {
   async function share() {
     const token = crypto.randomUUID();
     const tokenHash = await sha256(token);
-    if (supabase) {
-      const { error } = await supabase.from("trip_shares").insert({ trip_id: trip.id, token_hash: tokenHash });
-      if (error) return setNote(error.message);
-    }
+    const saved = await saveRow("trip_shares", { trip_id: trip.id, token_hash: tokenHash });
+    if (!saved) return;
     setLink(`${window.location.origin}${window.location.pathname}#/s/${token}`);
+    refresh?.();
+  }
+
+  async function revoke(share) {
+    const saved = await saveRow("trip_shares", { id: share.id, revoked_at: new Date().toISOString() }, { update: true });
+    if (!saved) return;
+    toast("הקישור בוטל");
+    refresh?.();
   }
 
   return (
@@ -70,6 +76,15 @@ export default function People({ trip, session }) {
           <button className="btn" type="button" onClick={share}>קישור צפייה</button>
           {link ? <p><a href={link}>{link}</a></p> : null}
           {note ? <p className="muted">{note}</p> : null}
+          <h2>קישורים פעילים</h2>
+          <ul className="plain">
+            {(trip.shares || []).filter((share) => !share.revoked_at).map((share) => (
+              <li key={share.id}>
+                קישור צפייה · {share.created_at ? new Date(share.created_at).toLocaleString("he-IL") : "פעיל"}
+                <button type="button" className="btn" onClick={() => revoke(share)}>בטל</button>
+              </li>
+            ))}
+          </ul>
         </form>
       ) : session ? <p className="muted">רק הבעלים מזמין.</p> : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
     </div>

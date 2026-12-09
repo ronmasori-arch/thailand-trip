@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { canEdit, saveRow, validUrl } from "../lib/edit.js";
+import { canEdit, removeRow, saveRow, toast, validUrl } from "../lib/edit.js";
 import { forecast } from "../lib/weather.js";
 import { partners, setAffiliate, affiliateOverrides, buildPartnerUrl } from "../lib/partners.js";
 
-function SourceForm({ table, tripId, stopId, extra, editor }) {
+function SourceForm({ table, tripId, stopId, extra, editor, onSaved }) {
   const [item, setItem] = useState("");
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState("unverified");
@@ -12,23 +12,26 @@ function SourceForm({ table, tripId, stopId, extra, editor }) {
   async function submit(event) {
     event.preventDefault();
     if (!item.trim()) return setNote("חסר שם");
-    if (!validUrl(url)) return setNote("קישור לא תקין");
-    if (status === "verified" && !url) return setNote("מאומת דורש מקור ותאריך");
-    await saveRow(table, {
+    if (!validUrl(url)) return setNote("חסר קישור מקור");
+    const saved = await saveRow(table, {
       trip_id: tripId,
       stop_id: stopId || null,
-      source_url: url || null,
+      source_url: url.trim(),
       verified_on: status === "verified" ? new Date().toISOString().slice(0, 10) : null,
       status,
-      ...extra(item.trim(), url),
+      ...extra(item.trim(), url.trim()),
     });
+    if (!saved) return setNote("השמירה נכשלה");
     setItem("");
-    setNote("נשמר");
+    setUrl("");
+    setNote("");
+    toast("נשמר");
+    onSaved?.();
   }
   return (
     <form className="card stack" onSubmit={submit}>
       <label>שם<input value={item} onChange={(event) => setItem(event.target.value)} required /></label>
-      <label>מקור<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></label>
+      <label>מקור<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" required /></label>
       <label>סטטוס
         <select value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="unverified">לא מאומת</option>
@@ -41,7 +44,19 @@ function SourceForm({ table, tripId, stopId, extra, editor }) {
   );
 }
 
-export function Prices({ trip, session, slug }) {
+function sourcedNote(row) {
+  if (row.source_url) return null;
+  return <p className="muted">בלי מקור — לא מוצג כמידע</p>;
+}
+
+function RowTools({ editor, row, table, onSaved }) {
+  if (!editor) return null;
+  return (
+    <button type="button" className="btn" onClick={async () => { if (await removeRow(table, row)) { toast("נמחק"); onSaved?.(); } }}>מחק</button>
+  );
+}
+
+export function Prices({ trip, session, slug, refresh }) {
   const stop = trip.stops.find((item) => item.slug === slug) || trip.stops[0];
   const rows = (trip.prices || []).filter((row) => !stop || row.stop_id === stop.id);
   const verified = rows.filter((row) => row.status === "verified");
@@ -53,17 +68,19 @@ export function Prices({ trip, session, slug }) {
       {[...verified, ...rest].map((row) => (
         <article key={row.id} className="card">
           <strong>{row.item}</strong>
-          {row.status === "verified" ? <p>מאומת · נכון ל־{row.verified_on} · <a href={row.source_url}>{row.source_url}</a></p> : <p className="muted">לא מאומת</p>}
-          {row.price_min != null ? <p><bdi className="num">{row.price_min}</bdi>–<bdi className="num">{row.price_max}</bdi> {row.currency}</p> : null}
+          {sourcedNote(row)}
+          {row.source_url ? (row.status === "verified" ? <p>מאומת · נכון ל־{row.verified_on} · <a href={row.source_url}>{row.source_url}</a></p> : <p className="muted">לא מאומת · <a href={row.source_url}>{row.source_url}</a></p>) : null}
+          <RowTools editor={canEdit(trip, session)} row={row} table="local_prices" onSaved={refresh} />
+          {row.source_url && row.price_min != null ? <p><bdi className="num">{row.price_min}</bdi>–<bdi className="num">{row.price_max}</bdi> {row.currency}</p> : null}
         </article>
       ))}
       {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
-      <SourceForm table="local_prices" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ item, currency: "THB" })} />
+      <SourceForm table="local_prices" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} onSaved={refresh} extra={(item) => ({ item, currency: "THB" })} />
     </div>
   );
 }
 
-export function Scams({ trip, session, slug }) {
+export function Scams({ trip, session, slug, refresh }) {
   const stop = trip.stops.find((item) => item.slug === slug) || trip.stops[0];
   const rows = [...(trip.scams || [])].filter((row) => row.stop_id === stop?.id).sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.severity] - { high: 0, medium: 1, low: 2 }[b.severity]));
   return (
@@ -73,18 +90,19 @@ export function Scams({ trip, session, slug }) {
       {rows.map((row) => (
         <article key={row.id} className="card">
           <strong>{row.title}</strong>
-          <p>{row.description}</p>
-          <p>איך נמנעים: {row.how_to_avoid}</p>
-          {row.status === "verified" ? <a href={row.source_url}>{row.verified_on}</a> : <p className="muted">לא מאומת</p>}
+          {row.source_url ? <><p>{row.description}</p><p>איך נמנעים: {row.how_to_avoid}</p></> : null}
+          {sourcedNote(row)}
+          {row.source_url ? (row.status === "verified" ? <a href={row.source_url}>{row.verified_on}</a> : <p className="muted">לא מאומת · <a href={row.source_url}>{row.source_url}</a></p>) : null}
+          <RowTools editor={canEdit(trip, session)} row={row} table="scam_warnings" onSaved={refresh} />
         </article>
       ))}
       {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
-      <SourceForm table="scam_warnings" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ title: item, severity: "medium", how_to_avoid: "" })} />
+      <SourceForm table="scam_warnings" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} onSaved={refresh} extra={(item) => ({ title: item, severity: "medium", how_to_avoid: "" })} />
     </div>
   );
 }
 
-export function Israeli({ trip, session, slug }) {
+export function Israeli({ trip, session, slug, refresh }) {
   const stop = trip.stops.find((item) => item.slug === slug) || trip.stops[0];
   const rows = (trip.israeli || []).filter((row) => row.stop_id === stop?.id);
   const advisory = (trip.advisories || [])[0];
@@ -111,13 +129,15 @@ export function Israeli({ trip, session, slug }) {
           <strong>{row.name}</strong>
           {row.phone ? <p><a href={`tel:${row.phone}`}>{row.phone}</a></p> : null}
           {row.address ? <p><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(row.address)}`}>{row.address}</a></p> : null}
-          {row.status === "verified" ? <a href={row.source_url}>{row.verified_on}</a> : <p className="muted">לא מאומת</p>}
+          {sourcedNote(row)}
+          {row.source_url ? (row.status === "verified" ? <a href={row.source_url}>{row.verified_on}</a> : <p className="muted">לא מאומת · <a href={row.source_url}>{row.source_url}</a></p>) : null}
+          <RowTools editor={canEdit(trip, session)} row={row} table="israeli_services" onSaved={refresh} />
         </article>
       ))}
       <button type="button" className="btn" onClick={shabbat}>שקיעה ביום שישי</button>
       {sun ? <p>שקיעה {sun}</p> : null}
       {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
-      <SourceForm table="israeli_services" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ name: item, kind: "chabad" })} />
+      <SourceForm table="israeli_services" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} onSaved={refresh} extra={(item) => ({ name: item, kind: "chabad" })} />
     </div>
   );
 }
@@ -129,19 +149,36 @@ function nextFriday() {
   return date.toISOString().slice(0, 10);
 }
 
-export function Checklists({ trip, session }) {
+export function Checklists({ trip, session, refresh }) {
   const [title, setTitle] = useState("");
   async function add(event) {
     event.preventDefault();
     if (!canEdit(trip, session) || !title.trim()) return;
     const list = await saveRow("checklists", { trip_id: trip.id, title: title.trim(), kind: "todo" });
-    await saveRow("checklist_items", { trip_id: trip.id, checklist_id: list.id, text: "פריט", position: 0 });
+    if (!list) return;
+    const item = await saveRow("checklist_items", { trip_id: trip.id, checklist_id: list.id, text: "פריט", position: 0 });
+    if (!item) return;
     setTitle("");
+    toast("נשמר");
+    refresh?.();
   }
   return (
     <div className="stack">
       <h2>רשימות</h2>
-      {(trip.checklists || []).length ? (trip.checklists || []).map((list) => <article key={list.id} className="card">{list.title}</article>) : <p>אין רשימות.</p>}
+      {(trip.checklists || []).length ? (trip.checklists || []).map((list) => (
+        <article key={list.id} className="card">
+          <strong>{list.title}</strong>
+          {canEdit(trip, session) ? <button type="button" className="btn" onClick={async () => { if (await removeRow("checklists", list)) { toast("נמחק"); refresh?.(); } }}>מחק</button> : null}
+          <ul className="plain">
+            {(trip.checklistItems || []).filter((item) => item.checklist_id === list.id).map((item) => (
+              <li key={item.id}>
+                <label className="check"><input type="checkbox" checked={!!item.done} onChange={async () => { if (await saveRow("checklist_items", { id: item.id, done: !item.done }, { update: true })) refresh?.(); }} /> {item.text}</label>
+                {canEdit(trip, session) ? <button type="button" className="btn" onClick={async () => { if (await removeRow("checklist_items", item)) { toast("נמחק"); refresh?.(); } }}>מחק</button> : null}
+              </li>
+            ))}
+          </ul>
+        </article>
+      )) : <p>אין רשימות.</p>}
       {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       {canEdit(trip, session) ? (
         <form className="card stack" onSubmit={add}>

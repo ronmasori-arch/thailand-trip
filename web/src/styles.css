@@ -187,6 +187,10 @@ body { background: #0c1a2e; }
   .dock { display: none; }
   .top { max-width: none; }
   #app, #app.bleed { max-width: none; width: auto; margin: 0; justify-self: stretch; }
+  #app:not(.bleed) { width: min(720px, 100%); justify-self: center; }
+  .journey { width: min(720px, 100%); margin-inline: auto; }
+  .day-stage { min-height: 0; place-items: stretch; padding-inline: 0; }
+  .day-card { width: 100%; box-sizing: border-box; }
   .dest {
     max-width: 1180px; margin: 8px auto 24px; border-radius: 28px;
     min-height: calc(100dvh - 180px);
@@ -196,7 +200,7 @@ body { background: #0c1a2e; }
   .lodge-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 16px; align-items: start; }
   .map-stage { position: sticky; top: 16px; }
   .map-wrap { height: min(72dvh, 760px); }
-  .day-card { width: min(720px, 100%); }
+  .day-card { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .liquid { animation: none; }

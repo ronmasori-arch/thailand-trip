@@ -1,36 +1,59 @@
 import { useEffect, useRef, useState } from "react";
-import { heDate } from "../lib/format.js";
+import { heDate, todayIso } from "../lib/format.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 import { canEdit, removeRow, saveRow, toast, validUrl } from "../lib/edit.js";
 import { haversine } from "../lib/geo.js";
 
 const KIND = { go: "מעבר", stay: "לינה", do: "יום", party: "ערב" };
 
-export default function Itinerary({ trip, session }) {
+function byDate(days) {
+  return [...(days || [])].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+}
+
+export default function Itinerary({ trip, session, onPatch }) {
   const editor = canEdit(trip, session);
+  const days = byDate(trip.days);
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("09:00");
   const [link, setLink] = useState("");
   const [note, setNote] = useState("");
-  const day = trip.days?.[0];
+  const [dayDate, setDayDate] = useState(() => days.find((row) => row.date >= todayIso())?.date || days[0]?.date || "");
+  const day = days.find((row) => row.date === dayDate) || days[0];
+  function putItem(saved, removeId) {
+    onPatch?.((prev) => {
+      const next = byDate(prev.days).map((row) => ({ ...row, items: row.items.filter((item) => item.id !== removeId && item.id !== saved?.id) }));
+      if (!saved) return { ...prev, days: next };
+      const target = next.find((row) => row.date === saved.day) || next[0];
+      if (target) target.items = [...target.items, { id: saved.id, time: saved.start_time, kind: saved.kind, text: saved.title, position: saved.position, link: saved.link }];
+      target?.items.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+      return { ...prev, days: next };
+    });
+  }
   async function add(event) {
     event.preventDefault();
-    if (!title.trim()) return setNote("חסר שם");
-    if (!validUrl(link)) return setNote("קישור לא תקין");
-    await saveRow("activities", {
+    const name = title.trim();
+    if (!name) return setNote("חסר שם");
+    if (link && !validUrl(link)) return setNote("קישור לא תקין");
+    const saved = await saveRow("activities", {
       trip_id: trip.id,
       day: day?.date,
       start_time: time,
       kind: "do",
-      title: title.trim(),
+      title: name,
       link: link || null,
       position: (day?.items?.length || 0) + 1,
     });
+    if (!saved) return setNote("השמירה נכשלה");
+    putItem(saved);
     setTitle("");
-    setNote("נוסף");
+    setNote("");
+    toast("נוסף");
   }
-  async function move(item, dir) {
-    await saveRow("activities", { id: item.id, trip_id: trip.id, position: (item.position || 0) + dir });
+  async function move(item, dir, date) {
+    const position = (item.position || 0) + dir;
+    const saved = await saveRow("activities", { id: item.id, position }, { update: true });
+    if (!saved) return;
+    putItem({ id: item.id, day: date, start_time: item.time, kind: item.kind, title: item.text, position, link: item.link });
   }
   const root = useRef(null);
   const names = Object.fromEntries(trip.stops.map((stop) => [stop.slug, stop.name]));
@@ -45,12 +68,10 @@ export default function Itinerary({ trip, session }) {
       ctx = gsap.context(() => {
         node.querySelectorAll(".day-stage").forEach((stage) => {
           const card = stage.querySelector(".day-card");
-          gsap.fromTo(card, { scale: 0.86, opacity: 0.25, rotateX: 8 }, {
-            scale: 1,
+          gsap.fromTo(card, { opacity: 0.45 }, {
             opacity: 1,
-            rotateX: 0,
             ease: "none",
-            scrollTrigger: { trigger: stage, start: "top 85%", end: "top 28%", scrub: 0.4 },
+            scrollTrigger: { trigger: stage, start: "top 90%", end: "top 55%", scrub: 0.4 },
           });
         });
         ScrollTrigger.refresh();
@@ -74,7 +95,7 @@ export default function Itinerary({ trip, session }) {
           const top = node.getBoundingClientRect().top + window.scrollY - 12;
           window.scrollTo({ top, behavior: "auto" });
         }}>
-          {(trip.days || []).map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
+          {days.map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
         </select>
       </label>
       <button type="button" className="btn" onClick={() => {
@@ -112,12 +133,18 @@ export default function Itinerary({ trip, session }) {
           current = rest.shift();
         }
         for (const [index, item] of [...pinned, ...ordered].entries()) {
-          await saveRow("activities", { id: item.id, trip_id: trip.id, position: index });
+          const saved = await saveRow("activities", { id: item.id, position: index }, { update: true });
+          if (saved) putItem({ id: item.id, day: day.date, start_time: item.time, kind: item.kind, title: item.text, position: index });
         }
       }}>סדר מסלול</button> : null}
       {editor && day ? (
         <form className="card stack" onSubmit={add}>
-          <h2>הוסף</h2>
+          <h2>הוסף ל־{heDate(day.date)}</h2>
+          <label>יום
+            <select value={day.date} onChange={(event) => setDayDate(event.target.value)}>
+              {days.map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
+            </select>
+          </label>
           <label>שם<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
           <label>שעה<input value={time} onChange={(event) => setTime(event.target.value)} /></label>
           <label>קישור<input value={link} onChange={(event) => setLink(event.target.value)} /></label>
@@ -125,33 +152,44 @@ export default function Itinerary({ trip, session }) {
           {note ? <p className="muted">{note}</p> : null}
         </form>
       ) : null}
-      {trip.days.map((day) => (
-        <section key={day.date || day.items[0]?.id} id={`day-${day.date}`} className="day-stage">
+      {days.map((row) => (
+        <section key={row.date || row.items[0]?.id} id={`day-${row.date}`} className="day-stage">
           <article className="day-card frost">
             <details open>
-            <summary className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</summary>
+            <summary className="eyebrow"><bdi className="num">{heDate(row.date)}</bdi> · {names[row.stop] || row.stop}</summary>
             <ul className="day">
-              {day.items.filter((item) => String(item.text || "").trim()).map((item, index) => (
+              {row.items.filter((item) => String(item.text || "").trim()).map((item, index) => (
                 <li key={item.id} draggable={editor}
                   onDragStart={(event) => event.dataTransfer.setData("text/plain", item.id)}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={async (event) => {
                     event.preventDefault();
                     const id = event.dataTransfer.getData("text/plain");
-                    await saveRow("activities", { id, trip_id: trip.id, day: day.date, position: index });
+                    const saved = await saveRow("activities", { id, day: row.date, position: index }, { update: true });
+                    if (!saved) return;
+                    const found = days.flatMap((entry) => entry.items).find((entry) => entry.id === id);
+                    if (found) putItem({ id, day: row.date, start_time: found.time, kind: found.kind, title: found.text, position: index, link: found.link });
                   }}>
                   {item.time ? <bdi className="num time">{item.time}</bdi> : null}
                   <span className="kind">{KIND[item.kind] || item.kind}</span>
                   <span>{item.text}</span>
-                  {item.lat != null && day.items[index + 1]?.lat != null ? <span className="muted"> · הערכה {haversine(item, day.items[index + 1]).toFixed(1)} ק״מ</span> : null}
+                  {item.lat != null && row.items[index + 1]?.lat != null ? <span className="muted"> · הערכה {haversine(item, row.items[index + 1]).toFixed(1)} ק״מ</span> : null}
                   {editor ? (
                     <>
-                      <button type="button" className="btn" onClick={() => move(item, -1)}>למעלה</button>
-                      <button type="button" className="btn" onClick={() => move(item, 1)}>למטה</button>
+                      <button type="button" className="btn" onClick={() => move(item, -1, row.date)}>למעלה</button>
+                      <button type="button" className="btn" onClick={() => move(item, 1, row.date)}>למטה</button>
                       <button type="button" className="btn" onClick={async () => {
-                        const copy = { ...item, trip_id: trip.id, title: item.text, day: day.date };
-                        await removeRow("activities", { id: item.id });
-                        toast("נמחק", async () => { await saveRow("activities", copy); });
+                        const copy = {
+                          id: item.id, trip_id: trip.id, day: row.date, start_time: item.time, kind: item.kind,
+                          title: item.text, position: item.position, lat: item.lat, lng: item.lng, link: item.link || null,
+                        };
+                        const ok = await removeRow("activities", { id: item.id });
+                        if (!ok) return;
+                        putItem(null, item.id);
+                        toast("נמחק", async () => {
+                          const back = await saveRow("activities", copy);
+                          if (back) putItem(back);
+                        });
                       }}>מחק</button>
                     </>
                   ) : null}

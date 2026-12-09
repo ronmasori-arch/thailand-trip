@@ -90,6 +90,14 @@ export default function App() {
     }
   }
 
+  function patchTrip(updater) {
+    setTrip((prev) => updater(prev));
+  }
+  async function refresh() {
+    const next = await loadTrip(session);
+    if (next) setTrip(next);
+  }
+
   const screen = path.parts[0] || "trips";
   const inTrip = screen === "trip";
   const section = path.parts[1] || "home";
@@ -106,23 +114,23 @@ export default function App() {
   if (trip && inTrip && section === "lodging") {
     body = <Lodging trip={trip} slug={path.parts[2] || "phuket"} onSlug={(slug) => go(`/trip/lodging/${slug}`)} />;
   }
-  if (trip && inTrip && section === "days") body = <Itinerary trip={trip} session={session} />;
-  if (trip && inTrip && section === "money") body = <Expenses trip={trip} />;
+  if (trip && inTrip && section === "days") body = <Itinerary trip={trip} session={session} onPatch={patchTrip} />;
+  if (trip && inTrip && section === "money") body = <Expenses trip={trip} refresh={refresh} />;
   if (trip && inTrip && section === "visa") body = <Visa trip={trip} />;
   if (trip && inTrip && section === "category") body = <Category trip={trip} type={path.parts[2] || "lodging"} />;
-  if (trip && inTrip && section === "records") body = <Records trip={trip} session={session} />;
+  if (trip && inTrip && section === "records") body = <Records trip={trip} session={session} refresh={refresh} />;
   if (trip && inTrip && section === "map") body = <MapDay trip={trip} session={session} />;
-  if (trip && inTrip && section === "people") body = <People trip={trip} session={session} />;
-  if (trip && inTrip && section === "prices") body = <Prices trip={trip} session={session} slug={path.parts[2]} />;
-  if (trip && inTrip && section === "scams") body = <Scams trip={trip} session={session} slug={path.parts[2]} />;
-  if (trip && inTrip && section === "israeli") body = <Israeli trip={trip} session={session} slug={path.parts[2]} />;
-  if (trip && inTrip && section === "lists") body = <Checklists trip={trip} session={session} />;
+  if (trip && inTrip && section === "people") body = <People trip={trip} session={session} refresh={refresh} />;
+  if (trip && inTrip && section === "prices") body = <Prices trip={trip} session={session} slug={path.parts[2]} refresh={refresh} />;
+  if (trip && inTrip && section === "scams") body = <Scams trip={trip} session={session} slug={path.parts[2]} refresh={refresh} />;
+  if (trip && inTrip && section === "israeli") body = <Israeli trip={trip} session={session} slug={path.parts[2]} refresh={refresh} />;
+  if (trip && inTrip && section === "lists") body = <Checklists trip={trip} session={session} refresh={refresh} />;
   if (trip && inTrip && section === "more") body = <More go={go} />;
   if (screen === "settings") body = <PartnerSettings />;
   if (screen === "join") body = <Join token={path.parts[1]} session={session} />;
   if (screen === "s") body = <ShareView token={path.parts[1]} />;
-  if (trip && inTrip && section === "journal") body = <Journal trip={trip} session={session} />;
-  if (trip && inTrip && section === "reminders") body = <Reminders trip={trip} session={session} />;
+  if (trip && inTrip && section === "journal") body = <Journal trip={trip} session={session} refresh={refresh} />;
+  if (trip && inTrip && section === "reminders") body = <Reminders trip={trip} session={session} refresh={refresh} />;
   if (trip && inTrip && section === "compare") body = <Compare trip={trip} ids={path.ids} />;
 
   return (
