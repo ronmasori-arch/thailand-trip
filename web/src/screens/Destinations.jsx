@@ -92,8 +92,8 @@ export default function Destinations({ trip, onLodging }) {
     >
       {photo ? <img ref={photoRef} className="dest-photo" src={photo} alt="" /> : <div className="dest-photo wash" />}
       {stops[safeIndex + 1] ? <img className="dest-preload" src={heroFor(stops[safeIndex + 1])} alt="" loading="lazy" /> : null}
-      <button type="button" className={safeIndex === 0 ? "nav-arrow prev off" : "nav-arrow prev"} aria-label="הקודם" onClick={() => go(safeIndex - 1)}>‹</button>
-      <button type="button" className={safeIndex >= stops.length - 1 ? "nav-arrow next off" : "nav-arrow next"} aria-label="הבא" onClick={() => go(safeIndex + 1)}>›</button>
+      <button type="button" className={safeIndex === 0 ? "nav-arrow prev off" : "nav-arrow prev"} aria-label="הקודם" onPointerDown={(event) => event.stopPropagation()} onClick={() => go(safeIndex - 1)}>‹</button>
+      <button type="button" className={safeIndex >= stops.length - 1 ? "nav-arrow next off" : "nav-arrow next"} aria-label="הבא" onPointerDown={(event) => event.stopPropagation()} onClick={() => go(safeIndex + 1)}>›</button>
       <p className="watermark rise" aria-hidden="true">{stop.name}</p>
       <div className="dest-copy">
         <p className="eyebrow rise"><bdi className="num">{String(safeIndex + 1).padStart(2, "0")} / {String(stops.length).padStart(2, "0")}</bdi></p>

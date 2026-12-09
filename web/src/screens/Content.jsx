@@ -159,7 +159,7 @@ export function PartnerSettings() {
   return (
     <form className="stack" onSubmit={(event) => { event.preventDefault(); setNote("נשמר במכשיר. ריק = בלי פרמטר מעקב."); }}>
       <h2>מזהי שותפים</h2>
-      {flat.filter((partner) => partner.enabled !== false).map((partner) => (
+      {flat.filter((partner) => partner.enabled !== false).filter((partner, index, list) => list.findIndex((item) => item.name === partner.name) === index).map((partner) => (
         <label key={partner.id}>{partner.name}
           <input defaultValue={affiliateOverrides()[partner.id] || ""} onChange={(event) => setAffiliate(partner.id, event.target.value.trim())} />
         </label>

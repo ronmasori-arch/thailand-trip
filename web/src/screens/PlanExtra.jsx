@@ -68,12 +68,20 @@ export function Reminders({ trip, session }) {
   );
 }
 
+function compareIds(ids) {
+  const fromUrl = String(ids || "").split(",").map((item) => item.trim()).filter(Boolean);
+  if (fromUrl.length) return fromUrl;
+  try { return JSON.parse(localStorage.getItem("dt-compare") || "[]"); } catch { return []; }
+}
+
 export function Compare({ trip, ids }) {
-  const wanted = new Set((ids || "").split(",").filter(Boolean));
-  const rows = [];
+  const order = compareIds(ids).map(String);
+  const wanted = new Set(order);
+  const found = [];
   for (const [slug, list] of Object.entries(trip.lodging || {})) {
-    for (const hotel of list) if (wanted.has(hotel.id)) rows.push({ ...hotel, slug });
+    for (const hotel of list || []) if (wanted.has(String(hotel.id))) found.push({ ...hotel, slug });
   }
+  const rows = order.map((id) => found.find((row) => String(row.id) === id)).filter(Boolean);
   return (
     <div className="stack">
       <h2>השוואה</h2>

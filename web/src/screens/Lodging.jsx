@@ -30,7 +30,8 @@ function HotelCard({ option, onMap, parallax, picked, onPick }) {
     };
   }, [parallax]);
   return (
-    <article ref={ref} className="stay hotel" id={`hotel-${option.id}`}>
+    <article className="hotel-card" id={`hotel-${option.id}`}>
+    <div ref={ref} className="stay hotel">
       {option.image ? <img ref={img} src={option.image} alt="" loading="lazy" /> : <div className="wash" />}
       <div className="stay-body frost">
         {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
@@ -46,7 +47,8 @@ function HotelCard({ option, onMap, parallax, picked, onPick }) {
           {option.book ? <a className="btn coral" href={option.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
         </div>
       </div>
-      <label className="check compare-pick"><input type="checkbox" checked={picked} onChange={() => onPick(option.id)} /> השוואה</label>
+    </div>
+      <label className="check compare-pick"><input type="checkbox" checked={!!picked} onChange={() => onPick(option.id)} /> השוואה</label>
     </article>
   );
 }
@@ -67,7 +69,9 @@ export default function Lodging({ trip, slug, onSlug }) {
   const [rated, setRated] = useState(false);
   const [freeOnly, setFreeOnly] = useState(false);
   const [byDistance, setByDistance] = useState(false);
-  const [pickedIds, setPickedIds] = useState([]);
+  const [pickedIds, setPickedIds] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("dt-compare") || "[]"); } catch { return []; }
+  });
   const [page, setPage] = useState(0);
   const [focusId, setFocusId] = useState("");
   const mapWrap = useRef(null);
@@ -87,6 +91,7 @@ export default function Lodging({ trip, slug, onSlug }) {
   const picked = shown.find((option) => option.id === focusId);
 
   useEffect(() => { setPage(0); }, [stop.slug, query, beds, rated, freeOnly]);
+  useEffect(() => { localStorage.setItem("dt-compare", JSON.stringify(pickedIds.slice(0, 3))); }, [pickedIds]);
 
   useEffect(() => {
     if (!focusId || !mapWrap.current || reducedMotion()) return undefined;
@@ -148,7 +153,7 @@ export default function Lodging({ trip, slug, onSlug }) {
           <label className="check"><input type="checkbox" checked={rated} onChange={(event) => setRated(event.target.checked)} /> דירוג 8+</label>
           <label className="check"><input type="checkbox" checked={freeOnly} onChange={(event) => setFreeOnly(event.target.checked)} /> ביטול חינם</label>
           <label className="check"><input type="checkbox" checked={byDistance} onChange={(event) => setByDistance(event.target.checked)} /> מרחק מהיעד</label>
-          {pickedIds.length ? <a className="btn" href={`#/trip/compare?ids=${pickedIds.slice(0, 3).join(",")}`}>השוואה</a> : null}
+          {pickedIds.length ? <button type="button" className="btn" onClick={() => { const ids = pickedIds.slice(0, 3); localStorage.setItem("dt-compare", JSON.stringify(ids)); window.location.hash = `/trip/compare?ids=${ids.join(",")}`; }}>השוואה</button> : null}
         </div>
       </section>
       <div className="lodge-body">

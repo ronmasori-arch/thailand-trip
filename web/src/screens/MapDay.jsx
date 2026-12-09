@@ -35,8 +35,17 @@ export default function MapDay({ trip, session }) {
   return (
     <div className="stack">
       <div className="row">
-        <input type="date" value={day || ""} onChange={(event) => setDay(event.target.value)} />
-        <span><bdi className="num">{heDate(day)}</bdi></span>
+        <select value={day || ""} onChange={(event) => setDay(event.target.value)} aria-label="יום">
+          {(trip.stops || []).map((stop) => {
+            const days = (trip.days || []).filter((row) => row.stop === stop.slug);
+            if (!days.length) return null;
+            return (
+              <optgroup key={stop.slug} label={stop.name}>
+                {days.map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
+              </optgroup>
+            );
+          })}
+        </select>
         <select value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="all">הכל</option>
           <option value="go">מעבר</option>

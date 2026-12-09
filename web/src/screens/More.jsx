@@ -34,7 +34,12 @@ export default function More({ go }) {
       <h2>עוד</h2>
       <div className="tool-grid">
         {TOOLS.map(([label, href]) => (
-          <button key={href} type="button" className="tool" onClick={() => go(href)}>{label}</button>
+          <button key={href} type="button" className="tool" onClick={() => {
+            if (href !== "/trip/compare") { go(href); return; }
+            let ids = [];
+            try { ids = JSON.parse(localStorage.getItem("dt-compare") || "[]"); } catch { ids = []; }
+            go(ids.length ? `/trip/compare?ids=${ids.join(",")}` : href);
+          }}>{label}</button>
         ))}
       </div>
     </div>

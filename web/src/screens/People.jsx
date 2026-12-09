@@ -53,7 +53,7 @@ export default function People({ trip, session }) {
       <section className="card">
         <h2>חברים</h2>
         <ul className="plain">
-          {(trip.members || []).map((member) => <li key={member.id}>{member.name} · {member.role}</li>)}
+          {(trip.members || []).map((member) => <li key={member.id}>{member.name} · {{ owner: "בעלים", member: "עורך", editor: "עורך", viewer: "צופה" }[member.role] || member.role}</li>)}
         </ul>
       </section>
       {owner ? (
