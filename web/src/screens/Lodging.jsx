@@ -5,7 +5,7 @@ import { heroFor } from "../lib/heroes.js";
 import { haversine } from "../lib/geo.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 
-function HotelCard({ option, onMap, parallax }) {
+function HotelCard({ option, onMap, parallax, picked, onPick }) {
   const ref = useRef(null);
   const img = useRef(null);
   useEffect(() => {
@@ -35,6 +35,7 @@ function HotelCard({ option, onMap, parallax }) {
       <div className="stay-body frost">
         {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
         <h3>{option.name}</h3>
+        <label className="check"><input type="checkbox" checked={picked} onChange={() => onPick(option.id)} /> השוואה</label>
         {option.total != null ? <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p> : null}
         {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
         {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
@@ -66,6 +67,7 @@ export default function Lodging({ trip, slug, onSlug }) {
   const [rated, setRated] = useState(false);
   const [freeOnly, setFreeOnly] = useState(false);
   const [byDistance, setByDistance] = useState(false);
+  const [pickedIds, setPickedIds] = useState([]);
   const [focusId, setFocusId] = useState("");
   const mapWrap = useRef(null);
 
@@ -143,11 +145,12 @@ export default function Lodging({ trip, slug, onSlug }) {
           <label className="check"><input type="checkbox" checked={rated} onChange={(event) => setRated(event.target.checked)} /> דירוג 8+</label>
           <label className="check"><input type="checkbox" checked={freeOnly} onChange={(event) => setFreeOnly(event.target.checked)} /> ביטול חינם</label>
           <label className="check"><input type="checkbox" checked={byDistance} onChange={(event) => setByDistance(event.target.checked)} /> מרחק מהיעד</label>
+          {pickedIds.length ? <a className="btn" href={`#/trip/compare?ids=${pickedIds.slice(0, 3).join(",")}`}>השוואה</a> : null}
         </div>
       </section>
       <div className="lodge-body">
         <div className="lodge-list">
-          {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} />)}
+          {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} picked={pickedIds.includes(option.id)} onPick={(id) => setPickedIds((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id].slice(0, 3))} />)}
         </div>
         {points.length ? (
           <div className="map-stage" ref={mapWrap}>

@@ -122,6 +122,19 @@ export default function Expenses({ trip }) {
         </ul>
         <p className="muted">{trip.money.debtNote}</p>
       </section>
+      <section className="card">
+        <h2>תקציב</h2>
+        <form className="stack" onSubmit={async (event) => {
+          event.preventDefault();
+          const total = Number(new FormData(event.currentTarget).get("budget"));
+          if (!Number.isFinite(total) || !supabase) return;
+          await supabase.from("trips").update({ budget_total: total }).eq("id", trip.id);
+        }}>
+          <label>סכום<input name="budget" inputMode="decimal" defaultValue={trip.budget_total || ""} /></label>
+          <button className="btn" type="submit">שמירה</button>
+        </form>
+        {trip.budget_total ? <div style={{ height: 12, background: "#123", borderRadius: 8 }}><div style={{ height: "100%", width: `${Math.min(100, (extra.reduce((s, row) => s + Number(row.amount || 0), 0) / Number(trip.budget_total)) * 100)}%`, background: "#ff6a3d" }} /></div> : null}
+      </section>
       {extra.length ? <button type="button" className="btn" onClick={importLocal}>ייבא הוצאות מקומיות</button> : null}
       <form className="card stack" onSubmit={add}>
         <h2>הוצאה חדשה</h2>
