@@ -6,15 +6,17 @@ import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { esc } from "../lib/format.js";
 
-export default function ClusterMap({ points, focusId, onPick }) {
+export default function ClusterMap({ points, focusId, onPick, onMapClick }) {
   const node = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const markersRef = useRef(new Map());
   const pointsRef = useRef(points);
   const onPickRef = useRef(onPick);
+  const onMapClickRef = useRef(onMapClick);
   pointsRef.current = points;
   onPickRef.current = onPick;
+  onMapClickRef.current = onMapClick;
   const key = points.map((point) => `${point.id}:${point.lat}:${point.lng}`).join("|");
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export default function ClusterMap({ points, focusId, onPick }) {
       attribution: '&copy; OpenStreetMap',
       maxZoom: 18,
     }).addTo(map);
+    map.on("click", (event) => onMapClickRef.current?.({ lat: event.latlng.lat, lng: event.latlng.lng }));
     mapRef.current = map;
     const timer = setTimeout(() => map.invalidateSize(), 80);
     return () => {

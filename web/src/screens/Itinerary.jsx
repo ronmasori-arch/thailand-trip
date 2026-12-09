@@ -1,10 +1,37 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { heDate } from "../lib/format.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
+import { canEdit, removeRow, saveRow, toast, validUrl } from "../lib/edit.js";
+import { haversine } from "../lib/geo.js";
 
 const KIND = { go: "מעבר", stay: "לינה", do: "יום", party: "ערב" };
 
-export default function Itinerary({ trip }) {
+export default function Itinerary({ trip, session }) {
+  const editor = canEdit(trip, session);
+  const [title, setTitle] = useState("");
+  const [time, setTime] = useState("09:00");
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const day = trip.days?.[0];
+  async function add(event) {
+    event.preventDefault();
+    if (!title.trim()) return setNote("חסר שם");
+    if (!validUrl(link)) return setNote("קישור לא תקין");
+    await saveRow("activities", {
+      trip_id: trip.id,
+      day: day?.date,
+      start_time: time,
+      kind: "do",
+      title: title.trim(),
+      link: link || null,
+      position: (day?.items?.length || 0) + 1,
+    });
+    setTitle("");
+    setNote("נוסף");
+  }
+  async function move(item, dir) {
+    await saveRow("activities", { id: item.id, trip_id: trip.id, position: (item.position || 0) + dir });
+  }
   const root = useRef(null);
   const names = Object.fromEntries(trip.stops.map((stop) => [stop.slug, stop.name]));
 
@@ -37,19 +64,101 @@ export default function Itinerary({ trip }) {
 
   return (
     <div className="journey" ref={root}>
+      {editor ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
+      <label>קפיצה ליום
+        <select onChange={(event) => {
+          const node = document.getElementById(`day-${event.target.value}`);
+          if (!node) return;
+          const details = node.querySelector("details");
+          if (details) details.open = true;
+          const top = node.getBoundingClientRect().top + window.scrollY - 12;
+          window.scrollTo({ top, behavior: "auto" });
+        }}>
+          {(trip.days || []).map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
+        </select>
+      </label>
+      <button type="button" className="btn" onClick={() => {
+        const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Daily Traveling//HE", "CALSCALE:GREGORIAN"];
+        const z = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+        const stampNow = z(new Date());
+        for (const row of trip.days || []) {
+          for (const item of row.items || []) {
+            if (!item.time || !row.date || !String(item.text || "").trim()) continue;
+            const [y, m, d] = row.date.split("-").map(Number);
+            const [hh, mm] = item.time.split(":").map(Number);
+            const start = new Date(Date.UTC(y, m - 1, d, hh - 7, mm, 0));
+            lines.push("BEGIN:VEVENT", `UID:${item.id}@daily-traveling`, `DTSTAMP:${stampNow}`, `DTSTART:${z(start)}`, `DTEND:${z(new Date(start.getTime() + 3600000))}`, `SUMMARY:${String(item.text).replace(/\n/g, " ")}`, "END:VEVENT");
+          }
+        }
+        lines.push("END:VCALENDAR");
+        const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "daily-traveling.ics";
+        a.click();
+        URL.revokeObjectURL(url);
+      }}>ייצוא יומן</button>
+      {editor ? <button type="button" className="btn" onClick={async () => {
+        const items = [...(day?.items || [])];
+        const pinned = items.filter((item) => item.time);
+        const free = items.filter((item) => !item.time && item.lat != null);
+        const ordered = [];
+        let current = free[0];
+        const rest = free.slice(1);
+        while (current) {
+          ordered.push(current);
+          rest.sort((a, b) => (haversine(current, a) || 0) - (haversine(current, b) || 0));
+          current = rest.shift();
+        }
+        for (const [index, item] of [...pinned, ...ordered].entries()) {
+          await saveRow("activities", { id: item.id, trip_id: trip.id, position: index });
+        }
+      }}>סדר מסלול</button> : null}
+      {editor && day ? (
+        <form className="card stack" onSubmit={add}>
+          <h2>הוסף</h2>
+          <label>שם<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
+          <label>שעה<input value={time} onChange={(event) => setTime(event.target.value)} /></label>
+          <label>קישור<input value={link} onChange={(event) => setLink(event.target.value)} /></label>
+          <button className="btn" type="submit">שמירה</button>
+          {note ? <p className="muted">{note}</p> : null}
+        </form>
+      ) : null}
       {trip.days.map((day) => (
-        <section key={day.date || day.items[0]?.id} className="day-stage">
+        <section key={day.date || day.items[0]?.id} id={`day-${day.date}`} className="day-stage">
           <article className="day-card frost">
-            <p className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</p>
+            <details open>
+            <summary className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</summary>
             <ul className="day">
-              {day.items.map((item) => (
-                <li key={item.id}>
+              {day.items.filter((item) => String(item.text || "").trim()).map((item, index) => (
+                <li key={item.id} draggable={editor}
+                  onDragStart={(event) => event.dataTransfer.setData("text/plain", item.id)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={async (event) => {
+                    event.preventDefault();
+                    const id = event.dataTransfer.getData("text/plain");
+                    await saveRow("activities", { id, trip_id: trip.id, day: day.date, position: index });
+                  }}>
                   {item.time ? <bdi className="num time">{item.time}</bdi> : null}
                   <span className="kind">{KIND[item.kind] || item.kind}</span>
                   <span>{item.text}</span>
+                  {item.lat != null && day.items[index + 1]?.lat != null ? <span className="muted"> · הערכה {haversine(item, day.items[index + 1]).toFixed(1)} ק״מ</span> : null}
+                  {editor ? (
+                    <>
+                      <button type="button" className="btn" onClick={() => move(item, -1)}>למעלה</button>
+                      <button type="button" className="btn" onClick={() => move(item, 1)}>למטה</button>
+                      <button type="button" className="btn" onClick={async () => {
+                        const copy = { ...item, trip_id: trip.id, title: item.text, day: day.date };
+                        await removeRow("activities", { id: item.id });
+                        toast("נמחק", async () => { await saveRow("activities", copy); });
+                      }}>מחק</button>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>
+            </details>
           </article>
         </section>
       ))}

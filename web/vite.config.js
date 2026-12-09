@@ -12,6 +12,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      useCredentials: true,
       includeAssets: ["icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"],
       manifest: {
         name: "Daily Traveling",

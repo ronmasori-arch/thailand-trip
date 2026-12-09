@@ -23,10 +23,26 @@ export function daysBetween(from, to) {
 }
 
 export function todayIso() {
-  const now = new Date();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${m}-${d}`;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return parts;
+}
+
+export function nightsLabel(nights) {
+  const n = Number(nights);
+  if (!n) return "מעבר";
+  if (n === 1) return "לילה אחד";
+  return `${n} לילות`;
+}
+
+const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+
+export function heLooseDate(value) {
+  if (!value) return "";
+  const iso = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${Number(iso[3])}/${Number(iso[2])}/${iso[1]}`;
+  const named = String(value).match(/^([A-Za-z]+)\s+(\d{1,2}),\s+(\d{4})/);
+  if (named && MONTHS[named[1].toLowerCase()]) return `${Number(named[2])}/${MONTHS[named[1].toLowerCase()]}/${named[3]}`;
+  return String(value);
 }
 
 const BEDS = {
