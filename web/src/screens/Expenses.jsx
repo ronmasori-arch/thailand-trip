@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { num } from "../lib/format.js";
-import { netsFor, simplify } from "../lib/money.js";
+import { netsFor, recordedNets, simplify } from "../lib/money.js";
 import { supabase } from "../lib/supabase.js";
 import { rate } from "../lib/fx.js";
 import { saveRow, toast } from "../lib/edit.js";
@@ -25,6 +25,7 @@ export default function Expenses({ trip }) {
   const [mode, setMode] = useState("equal");
   const [weights, setWeights] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [settled, setSettled] = useState([]);
 
   function toggle(id) {
     setWho((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
@@ -103,10 +104,19 @@ export default function Expenses({ trip }) {
     return groups;
   }, [extra]);
 
+  const ilsNets = combinedIls(trip, extra, settled);
   return (
     <div className="stack">
+      <Balance
+        members={trip.members}
+        nets={ilsNets}
+        onSettle={(row) => {
+          setSettled((rows) => [...rows, { ...row, currency: "ILS" }]);
+          saveRow("settlements", { trip_id: trip.id, from_member: row.from, to_member: row.to, amount: row.amount, currency: "ILS" });
+        }}
+      />
       <section className="card">
-        <p className="kicker">עד 26/11</p>
+        <p className="kicker">סיכום שנשמר, 26/11</p>
         <h2>מה שכבר שולם</h2>
         <ul className="plain">
           {trip.money.paid.map((row) => (
@@ -168,9 +178,9 @@ export default function Expenses({ trip }) {
             </label>
           ))}
         </fieldset>
-        <button className="btn coral" type="submit">הוספה וחלוקה שווה</button>
+        <button className="btn coral" type="submit">הוספה</button>
       </form>
-      {Object.entries(byCurrency).map(([code, expenses]) => {
+      {Object.entries(byCurrency).filter(([code]) => code !== "ILS").map(([code, expenses]) => {
         const transfers = simplify(netsFor(trip.members, expenses));
         return (
           <section key={code} className="card">
@@ -192,7 +202,7 @@ export default function Expenses({ trip }) {
                 {transfers.map((row) => (
                   <li key={`${row.from}-${row.to}`}>
                     {names[row.from]} מעביר ל{names[row.to]} <bdi className="num">{num(row.amount)}</bdi>
-                    <button type="button" className="btn" onClick={() => saveRow("settlements", { trip_id: trip.id, from_member: row.from, to_member: row.to, amount: row.amount, currency: code })}>סמן כשולם</button>
+                    <button type="button" className="btn" onClick={() => { setSettled((rows) => [...rows, { ...row, currency: code }]); saveRow("settlements", { trip_id: trip.id, from_member: row.from, to_member: row.to, amount: row.amount, currency: code }); }}>סמן כשולם</button>
                   </li>
                 ))}
               </ul>
@@ -201,5 +211,44 @@ export default function Expenses({ trip }) {
         );
       })}
     </div>
+  );
+}
+
+function combinedIls(trip, extra, settled) {
+  const nets = recordedNets(trip.members, trip.money?.debts);
+  const live = netsFor(trip.members, extra.filter((row) => row.currency === "ILS"));
+  for (const [id, value] of Object.entries(live)) nets[id] = (nets[id] || 0) + value;
+  for (const row of [...(trip.settlements || []), ...settled].filter((item) => !item.currency || item.currency === "ILS")) {
+    const from = row.from_member || row.from;
+    const to = row.to_member || row.to;
+    if (nets[from] == null || nets[to] == null) continue;
+    nets[from] += Number(row.amount) || 0;
+    nets[to] -= Number(row.amount) || 0;
+  }
+  return nets;
+}
+
+function Balance({ members, nets, onSettle }) {
+  const transfers = simplify(nets);
+  return (
+    <section className="card">
+      <h2>יתרה מחושבת</h2>
+      <p className="muted">מחושב מחדש מהחובות השמורים ומההוצאות שנוספו כאן.</p>
+      <ul className="plain">
+        {members.map((member) => (
+          <li key={member.id}>{member.name} · <bdi className="num">{num(nets[member.id] || 0)}</bdi> ₪</li>
+        ))}
+      </ul>
+      {transfers.length ? (
+        <ul className="plain">
+          {transfers.map((row) => (
+            <li key={`${row.from}-${row.to}`}>
+              {members.find((member) => member.id === row.from)?.name} מעביר ל{members.find((member) => member.id === row.to)?.name} <bdi className="num">{num(row.amount)}</bdi>
+              <button type="button" className="btn" onClick={() => onSettle(row)}>סמן כשולם</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">מאוזן.</p>}
+    </section>
   );
 }

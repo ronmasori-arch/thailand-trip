@@ -64,6 +64,7 @@ export default function Itinerary({ trip, session }) {
 
   return (
     <div className="journey" ref={root}>
+      {editor ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       <label>קפיצה ליום
         <select onChange={(event) => document.getElementById(`day-${event.target.value}`)?.scrollIntoView({ behavior: "smooth" })}>
           {(trip.days || []).map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}

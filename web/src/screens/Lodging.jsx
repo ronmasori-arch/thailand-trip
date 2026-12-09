@@ -35,7 +35,6 @@ function HotelCard({ option, onMap, parallax, picked, onPick }) {
       <div className="stay-body frost">
         {option.rating != null ? <span className="score"><bdi className="num">{option.rating}</bdi></span> : null}
         <h3>{option.name}</h3>
-        <label className="check"><input type="checkbox" checked={picked} onChange={() => onPick(option.id)} /> השוואה</label>
         {option.total != null ? <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p> : null}
         {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
         {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
@@ -47,6 +46,7 @@ function HotelCard({ option, onMap, parallax, picked, onPick }) {
           {option.book ? <a className="btn coral" href={option.book} target="_blank" rel="noreferrer">לסגירה בבוקינג</a> : null}
         </div>
       </div>
+      <label className="check compare-pick"><input type="checkbox" checked={picked} onChange={() => onPick(option.id)} /> השוואה</label>
     </article>
   );
 }
@@ -85,6 +85,8 @@ export default function Lodging({ trip, slug, onSlug }) {
         : (a.total ?? 1e12) - (b.total ?? 1e12));
   }, [options, query, beds, rated, freeOnly, byDistance, stop]);
   const picked = shown.find((option) => option.id === focusId);
+
+  useEffect(() => { setPage(0); }, [stop.slug, query, beds, rated, freeOnly]);
 
   useEffect(() => {
     if (!focusId || !mapWrap.current || reducedMotion()) return undefined;

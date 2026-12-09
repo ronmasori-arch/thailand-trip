@@ -71,7 +71,7 @@ export default function People({ trip, session }) {
           {link ? <p><a href={link}>{link}</a></p> : null}
           {note ? <p className="muted">{note}</p> : null}
         </form>
-      ) : <p className="muted">רק הבעלים מזמין.</p>}
+      ) : session ? <p className="muted">רק הבעלים מזמין.</p> : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
     </div>
   );
 }

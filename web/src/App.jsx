@@ -15,7 +15,7 @@ import MapDay from "./screens/MapDay.jsx";
 import People, { Join } from "./screens/People.jsx";
 import { Prices, Scams, Israeli, Checklists, PartnerSettings } from "./screens/Content.jsx";
 import { cacheTrip, cachedTrip, queued, dropQueued, saveConflict, conflicts } from "./lib/offline.js";
-import { Journal, ShareView, Compare } from "./screens/PlanExtra.jsx";
+import { Journal, ShareView, Compare, Reminders } from "./screens/PlanExtra.jsx";
 import More from "./screens/More.jsx";
 
 function route() {
@@ -122,6 +122,7 @@ export default function App() {
   if (screen === "join") body = <Join token={path.parts[1]} session={session} />;
   if (screen === "s") body = <ShareView token={path.parts[1]} />;
   if (trip && inTrip && section === "journal") body = <Journal trip={trip} session={session} />;
+  if (trip && inTrip && section === "reminders") body = <Reminders trip={trip} session={session} />;
   if (trip && inTrip && section === "compare") body = <Compare trip={trip} ids={path.ids} />;
 
   return (

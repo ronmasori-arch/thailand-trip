@@ -22,6 +22,22 @@ export function simplify(nets) {
   return rows;
 }
 
+export function recordedNets(members, debts) {
+  const nets = Object.fromEntries(members.map((member) => [member.id, 0]));
+  const byName = Object.fromEntries(members.map((member) => [member.name, member.id]));
+  for (const row of debts || []) {
+    const match = String(row.text || "").match(/^(.+?)\s+חייב(?:ת)?\s+ל(.+)$/);
+    if (!match) continue;
+    const from = byName[match[1].trim()];
+    const to = byName[match[2].trim()];
+    const amount = Number(row.ils) || 0;
+    if (!from || !to) continue;
+    nets[from] -= amount;
+    nets[to] += amount;
+  }
+  return nets;
+}
+
 export function netsFor(members, expenses) {
   const nets = Object.fromEntries(members.map((member) => [member.id, 0]));
   for (const expense of expenses) {

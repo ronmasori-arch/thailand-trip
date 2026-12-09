@@ -78,6 +78,7 @@ export function Scams({ trip, session, slug }) {
           {row.status === "verified" ? <a href={row.source_url}>{row.verified_on}</a> : <p className="muted">לא מאומת</p>}
         </article>
       ))}
+      {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       <SourceForm table="scam_warnings" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ title: item, severity: "medium", how_to_avoid: "" })} />
     </div>
   );
@@ -115,6 +116,7 @@ export function Israeli({ trip, session, slug }) {
       ))}
       <button type="button" className="btn" onClick={shabbat}>שקיעה ביום שישי</button>
       {sun ? <p>שקיעה {sun}</p> : null}
+      {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       <SourceForm table="israeli_services" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ name: item, kind: "chabad" })} />
     </div>
   );
@@ -139,7 +141,8 @@ export function Checklists({ trip, session }) {
   return (
     <div className="stack">
       <h2>רשימות</h2>
-      {(trip.checklists || []).map((list) => <article key={list.id} className="card">{list.title}</article>)}
+      {(trip.checklists || []).length ? (trip.checklists || []).map((list) => <article key={list.id} className="card">{list.title}</article>) : <p>אין רשימות.</p>}
+      {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       {canEdit(trip, session) ? (
         <form className="card stack" onSubmit={add}>
           <label>שם<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { canEdit, saveRow } from "../lib/edit.js";
+import { heLooseDate } from "../lib/format.js";
 import { haversine } from "../lib/geo.js";
 
 export function Journal({ trip, session }) {
@@ -8,7 +9,8 @@ export function Journal({ trip, session }) {
   return (
     <div className="stack">
       <h2>יומן</h2>
-      {(trip.journal || []).map((row) => <article key={row.id} className="card"><p>{row.body}</p></article>)}
+      {(trip.journal || []).length ? (trip.journal || []).map((row) => <article key={row.id} className="card"><p>{row.body}</p></article>) : <p>אין רשומות ביומן.</p>}
+      {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       {canEdit(trip, session) ? (
         <form className="card stack" onSubmit={async (event) => {
           event.preventDefault();
@@ -44,6 +46,28 @@ export function ShareView({ token }) {
   );
 }
 
+export function Reminders({ trip, session }) {
+  const [text, setText] = useState("");
+  const rows = trip.reminders || [];
+  return (
+    <div className="stack">
+      <h2>תזכורות</h2>
+      {rows.length ? rows.map((row) => <article key={row.id} className="card"><p>{row.text || row.title}</p></article>) : <p>אין תזכורות.</p>}
+      {canEdit(trip, session) ? (
+        <form className="card stack" onSubmit={async (event) => {
+          event.preventDefault();
+          if (!text.trim()) return;
+          await saveRow("reminders", { trip_id: trip.id, text: text.trim(), due_at: new Date().toISOString() });
+          setText("");
+        }}>
+          <label>תזכורת<input value={text} onChange={(event) => setText(event.target.value)} /></label>
+          <button className="btn" type="submit">שמירה</button>
+        </form>
+      ) : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
+    </div>
+  );
+}
+
 export function Compare({ trip, ids }) {
   const wanted = new Set((ids || "").split(",").filter(Boolean));
   const rows = [];
@@ -53,6 +77,7 @@ export function Compare({ trip, ids }) {
   return (
     <div className="stack">
       <h2>השוואה</h2>
+      {rows.length ? null : <p>בחרו עד שלושה מלונות בעמוד הלינה וסמנו השוואה.</p>}
       <table>
         <tbody>
           {rows.map((row) => (
@@ -61,7 +86,7 @@ export function Compare({ trip, ids }) {
               <td><bdi className="num">{row.perNight}</bdi></td>
               <td><bdi className="num">{row.rating}</bdi></td>
               <td>{row.bedsNote}</td>
-              <td>{row.until || ""}</td>
+              <td>{heLooseDate(row.until)}</td>
             </tr>
           ))}
         </tbody>
