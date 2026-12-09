@@ -55,11 +55,29 @@ export function localTrip() {
   return fromBundle();
 }
 
+const CACHE = "dt-last-trip";
+
+function remember(trip) {
+  try { localStorage.setItem(CACHE, JSON.stringify(trip)); } catch { /* private mode */ }
+  return trip;
+}
+
+function remembered() {
+  try {
+    const raw = localStorage.getItem(CACHE);
+    if (!raw) return null;
+    return { ...JSON.parse(raw), source: "cache" };
+  } catch {
+    return null;
+  }
+}
+
 export async function loadTrip(session) {
-  const fallback = fromBundle();
-  if (!session || !supabase) return fallback;
+  const fallback = remembered() || fromBundle();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return fallback;
+  if (!session || !supabase) return fromBundle();
   const { data: trips, error } = await supabase.from("trips").select("*").order("start_date", { ascending: true }).limit(1);
-  if (error || !trips?.length) return fallback;
+  if (error || !trips?.length) return remembered() || fromBundle();
   const trip = trips[0];
   const [stopsRes, actsRes, booksRes, lodgeRes, placesRes, docsRes] = await Promise.all([
     supabase.from("stops").select("*").eq("trip_id", trip.id).order("position"),
@@ -69,7 +87,7 @@ export async function loadTrip(session) {
     supabase.from("places").select("*").eq("trip_id", trip.id).order("position"),
     supabase.from("documents").select("id,kind,title,link,notes").eq("trip_id", trip.id),
   ]);
-  if (stopsRes.error) return fallback;
+  if (stopsRes.error) return remembered() || fromBundle();
   const stops = (stopsRes.data || []).map((stop) => ({
     id: stop.id,
     slug: stop.slug,
@@ -103,7 +121,7 @@ export async function loadTrip(session) {
     if (!daysMap.has(key)) daysMap.set(key, { date: row.day, stop: byId[row.stop_id]?.slug || "", items: [] });
     daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title });
   }
-  return {
+  return remember({
     id: trip.id,
     title: trip.title,
     destination: trip.destination,
@@ -125,5 +143,5 @@ export async function loadTrip(session) {
     })),
     documents: (docsRes.data || []).filter((row) => row.link),
     source: "db",
-  };
+  });
 }
