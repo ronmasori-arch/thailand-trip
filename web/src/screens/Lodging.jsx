@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ClusterMap from "../components/ClusterMap.jsx";
-import { bedsHe, heDate, num } from "../lib/format.js";
+import { bedsHe, heDate, heLooseDate, num } from "../lib/format.js";
 import { heroFor } from "../lib/heroes.js";
 import { haversine } from "../lib/geo.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
@@ -39,7 +39,7 @@ function HotelCard({ option, onMap, parallax, picked, onPick }) {
         {option.total != null ? <p className="price"><bdi className="num">{num(option.total)}</bdi> ฿ {option.nights ? <>לכל {option.nights} הלילות</> : null}</p> : null}
         {option.perNight != null ? <p className="price"><bdi className="num">{num(option.perNight)}</bdi> ฿ ללילה</p> : null}
         {option.bedsNote ? <p>{bedsHe(option.bedsNote)}</p> : null}
-        {option.until ? <p className="muted">ביטול חינם עד {option.until}</p> : option.freeCancellation === false ? <p className="muted">בלי ביטול חינם</p> : null}
+            {option.until ? <p className="muted">ביטול חינם עד <bdi className="num">{heLooseDate(option.until)}</bdi></p> : option.freeCancellation === false ? <p className="muted">בלי ביטול חינם</p> : null}
         {option.taxes ? <p className="muted" dir="ltr">{option.taxes}</p> : null}
         <div className="row">
           {option.nav ? <a className="btn" href={option.nav} target="_blank" rel="noreferrer">ניווט</a> : null}
@@ -68,6 +68,7 @@ export default function Lodging({ trip, slug, onSlug }) {
   const [freeOnly, setFreeOnly] = useState(false);
   const [byDistance, setByDistance] = useState(false);
   const [pickedIds, setPickedIds] = useState([]);
+  const [page, setPage] = useState(0);
   const [focusId, setFocusId] = useState("");
   const mapWrap = useRef(null);
 
@@ -136,7 +137,7 @@ export default function Lodging({ trip, slug, onSlug }) {
           <span>{shown.length} מקומות</span>
         </div>
         <p className="muted">המחיר הוא סה״כ השהות מהקובץ{stop.seenOn ? <>, נראה ב־<bdi className="num">{heDate(stop.seenOn)}</bdi></> : null}. בדרך כלל בלי מע״מ 7% ומס עירוני 1%.</p>
-        {stop.slug === "tao" || stop.slug === "bkk2" ? <p className="muted">מחירי קו טאו ובנגקוק סוחומוויט נקלטו ב־30/11/2026.</p> : null}
+        {stop.slug === "tao" || stop.slug === "bkk2" ? <p className="muted">מחירי קו טאו ובנגקוק סוכומוויט נקלטו ב־30/11/2026.</p> : null}
         <div className="filters">
           <input placeholder="חיפוש" value={query} onChange={(event) => setQuery(event.target.value)} />
           <select value={beds} onChange={(event) => setBeds(event.target.value)}>
@@ -150,7 +151,12 @@ export default function Lodging({ trip, slug, onSlug }) {
       </section>
       <div className="lodge-body">
         <div className="lodge-list">
-          {shown.map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 8} picked={pickedIds.includes(option.id)} onPick={(id) => setPickedIds((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id].slice(0, 3))} />)}
+          {shown.slice(page * 12, page * 12 + 12).map((option, index) => <HotelCard key={option.id} option={option} onMap={setFocusId} parallax={index < 4} picked={pickedIds.includes(option.id)} onPick={(id) => setPickedIds((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id].slice(0, 3))} />)}
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setPage((n) => Math.max(0, n - 1))}>הקודם</button>
+            <span><bdi className="num">{page + 1}</bdi> / <bdi className="num">{Math.max(1, Math.ceil(shown.length / 12))}</bdi></span>
+            <button type="button" className="btn" onClick={() => setPage((n) => Math.min(Math.ceil(shown.length / 12) - 1, n + 1))}>הבא</button>
+          </div>
         </div>
         {points.length ? (
           <div className="map-stage" ref={mapWrap}>

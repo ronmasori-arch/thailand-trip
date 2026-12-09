@@ -16,6 +16,7 @@ import People, { Join } from "./screens/People.jsx";
 import { Prices, Scams, Israeli, Checklists, PartnerSettings } from "./screens/Content.jsx";
 import { cacheTrip, cachedTrip, queued, dropQueued, saveConflict, conflicts } from "./lib/offline.js";
 import { Journal, ShareView, Compare } from "./screens/PlanExtra.jsx";
+import More from "./screens/More.jsx";
 
 function route() {
   const raw = window.location.hash.replace(/^#/, "") || "/";
@@ -116,6 +117,7 @@ export default function App() {
   if (trip && inTrip && section === "scams") body = <Scams trip={trip} session={session} slug={path.parts[2]} />;
   if (trip && inTrip && section === "israeli") body = <Israeli trip={trip} session={session} slug={path.parts[2]} />;
   if (trip && inTrip && section === "lists") body = <Checklists trip={trip} session={session} />;
+  if (trip && inTrip && section === "more") body = <More go={go} />;
   if (screen === "settings") body = <PartnerSettings />;
   if (screen === "join") body = <Join token={path.parts[1]} session={session} />;
   if (screen === "s") body = <ShareView token={path.parts[1]} />;
@@ -134,14 +136,24 @@ export default function App() {
       {banner ? <p className="offline-banner">{banner}</p> : null}
       {conflictRows.length ? <p className="offline-banner">קונפליקט: {conflictRows.length}</p> : null}
       {notice ? <p className="offline-banner">{notice.message} {notice.undo ? <button type="button" onClick={notice.undo}>בטל</button> : null}</p> : null}
+      <div className="shell">
+      <nav className="side">
+        <button type="button" onClick={() => go("/trip/today")}>היום</button>
+        <button type="button" onClick={() => go("/trip/places")}>יעדים</button>
+        <button type="button" onClick={() => go("/trip/lodging/phuket")}>לינה</button>
+        <button type="button" onClick={() => go("/trip/days")}>ימים</button>
+        <button type="button" onClick={() => go("/trip/map")}>מפה</button>
+        <button type="button" onClick={() => go("/trip/money")}>הוצאות</button>
+        <button type="button" onClick={() => go("/trip/more")}>עוד</button>
+      </nav>
       <main id="app" className={inTrip && (section === "places" || section === "days") ? "bleed" : ""}>{body}</main>
+      </div>
       <nav className="dock">
         <button type="button" className={section === "today" || (inTrip && section === "home") ? "on" : ""} onClick={() => go("/trip/today")}>היום</button>
         <button type="button" className={section === "places" ? "on" : ""} onClick={() => go("/trip/places")}>יעדים</button>
         <button type="button" className={section === "lodging" ? "on" : ""} onClick={() => go("/trip/lodging/phuket")}>לינה</button>
         <button type="button" className={section === "days" ? "on" : ""} onClick={() => go("/trip/days")}>ימים</button>
-        <button type="button" className={section === "map" ? "on" : ""} onClick={() => go("/trip/map")}>מפה</button>
-        <button type="button" className={section === "money" ? "on" : ""} onClick={() => go("/trip/money")}>הוצאות</button>
+        <button type="button" className={section === "more" ? "on" : ""} onClick={() => go("/trip/more")}>עוד</button>
       </nav>
     </>
   );

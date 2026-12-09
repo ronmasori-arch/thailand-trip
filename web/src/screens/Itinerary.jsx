@@ -64,13 +64,22 @@ export default function Itinerary({ trip, session }) {
 
   return (
     <div className="journey" ref={root}>
+      <label>קפיצה ליום
+        <select onChange={(event) => document.getElementById(`day-${event.target.value}`)?.scrollIntoView({ behavior: "smooth" })}>
+          {(trip.days || []).map((row) => <option key={row.date} value={row.date}>{heDate(row.date)}</option>)}
+        </select>
+      </label>
       <button type="button" className="btn" onClick={() => {
-        const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Daily Traveling//HE", "BEGIN:VTIMEZONE", "TZID:Asia/Bangkok", "END:VTIMEZONE"];
+        const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Daily Traveling//HE", "CALSCALE:GREGORIAN"];
+        const z = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+        const stampNow = z(new Date());
         for (const row of trip.days || []) {
           for (const item of row.items || []) {
-            if (!item.time || !row.date) continue;
-            const stamp = `${row.date.replaceAll("-", "")}T${item.time.replace(":", "")}00`;
-            lines.push("BEGIN:VEVENT", `DTSTART;TZID=Asia/Bangkok:${stamp}`, `SUMMARY:${String(item.text).replace(/\n/g, " ")}`, "END:VEVENT");
+            if (!item.time || !row.date || !String(item.text || "").trim()) continue;
+            const [y, m, d] = row.date.split("-").map(Number);
+            const [hh, mm] = item.time.split(":").map(Number);
+            const start = new Date(Date.UTC(y, m - 1, d, hh - 7, mm, 0));
+            lines.push("BEGIN:VEVENT", `UID:${item.id}@daily-traveling`, `DTSTAMP:${stampNow}`, `DTSTART:${z(start)}`, `DTEND:${z(new Date(start.getTime() + 3600000))}`, `SUMMARY:${String(item.text).replace(/\n/g, " ")}`, "END:VEVENT");
           }
         }
         lines.push("END:VCALENDAR");
@@ -109,11 +118,12 @@ export default function Itinerary({ trip, session }) {
         </form>
       ) : null}
       {trip.days.map((day) => (
-        <section key={day.date || day.items[0]?.id} className="day-stage">
+        <section key={day.date || day.items[0]?.id} id={`day-${day.date}`} className="day-stage">
           <article className="day-card frost">
-            <p className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</p>
+            <details open>
+            <summary className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</summary>
             <ul className="day">
-              {day.items.map((item, index) => (
+              {day.items.filter((item) => String(item.text || "").trim()).map((item, index) => (
                 <li key={item.id} draggable={editor}
                   onDragStart={(event) => event.dataTransfer.setData("text/plain", item.id)}
                   onDragOver={(event) => event.preventDefault()}
@@ -140,6 +150,7 @@ export default function Itinerary({ trip, session }) {
                 </li>
               ))}
             </ul>
+            </details>
           </article>
         </section>
       ))}

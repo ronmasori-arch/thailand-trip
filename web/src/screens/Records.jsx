@@ -4,6 +4,7 @@ import { canEdit, removeRow, saveRow, toast, validUrl } from "../lib/edit.js";
 import { supabase } from "../lib/supabase.js";
 
 const TYPES = ["lodging", "tour", "transfer", "flight", "car", "insurance", "restaurant", "other"];
+const HE = { booked: "הוזמן", idea: "רעיון", paid: "שולם", cancelled: "בוטל", flight: "טיסה", lodging: "לינה", tour: "סיור", transfer: "הסעה", car: "רכב", insurance: "ביטוח", restaurant: "מסעדה", cafe: "בית קפה", sunset: "שקיעה", viewpoint: "תצפית", party: "מסיבה", other: "אחר", stop: "יעד" };
 
 function Editor({ title, children, onSubmit }) {
   return (
@@ -71,6 +72,7 @@ export default function Records({ trip, session }) {
 
   return (
     <div className="stack">
+      {editor ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       <div className="chips">
         {["bookings", "documents", "places"].map((id) => (
           <button key={id} type="button" className={tab === id ? "chip on" : "chip"} onClick={() => setTab(id)}>{id === "bookings" ? "הזמנות" : id === "documents" ? "מסמכים" : "מקומות"}</button>
@@ -81,7 +83,7 @@ export default function Records({ trip, session }) {
           <ul className="plain">
             {(trip.bookings || []).map((item) => (
               <li key={item.id}>
-                <strong>{item.title}</strong> · {item.status} · {item.type}
+                <strong>{item.title}</strong> · {HE[item.status] || item.status} · {HE[item.type] || item.type}
                 {item.price != null ? <> · <bdi className="num">{num(item.price)}</bdi> {item.currency}</> : null}
                 {editor ? <button type="button" className="btn" onClick={() => removeRow("bookings", item).then(() => toast("נמחק", () => saveRow("bookings", { ...item, trip_id: trip.id })))}>מחק</button> : null}
               </li>
@@ -134,9 +136,9 @@ export default function Records({ trip, session }) {
       {tab === "places" ? (
         <>
           <ul className="plain">
-            {(trip.places || []).map((item) => (
+            {(trip.places || []).filter((item) => item.kind !== "stop").map((item) => (
               <li key={item.id}>
-                <strong>{item.name}</strong>
+                <strong>{item.name}</strong> · {HE[item.kind] || item.kind || ""}
                 {editor ? <button type="button" className="btn" onClick={() => removeRow("places", item)}>מחק</button> : null}
                 {editor ? <button type="button" className="btn" onClick={() => saveRow("votes", { trip_id: trip.id, entity: "place", entity_id: item.id, member_id: session.user.id, value: 1 })}>בעד</button> : null}
               </li>

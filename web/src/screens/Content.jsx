@@ -57,6 +57,7 @@ export function Prices({ trip, session, slug }) {
           {row.price_min != null ? <p><bdi className="num">{row.price_min}</bdi>–<bdi className="num">{row.price_max}</bdi> {row.currency}</p> : null}
         </article>
       ))}
+      {canEdit(trip, session) ? null : <p><a href="#/login">התחבר כדי להוסיף</a></p>}
       <SourceForm table="local_prices" tripId={trip.id} stopId={stop?.id} editor={canEdit(trip, session)} extra={(item) => ({ item, currency: "THB" })} />
     </div>
   );

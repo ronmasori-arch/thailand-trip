@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import ClusterMap from "../components/ClusterMap.jsx";
 import { googleDirLinks, haversine } from "../lib/geo.js";
+import { heDate } from "../lib/format.js";
 import { canEdit, saveRow } from "../lib/edit.js";
 
 export default function MapDay({ trip, session }) {
@@ -34,9 +35,8 @@ export default function MapDay({ trip, session }) {
   return (
     <div className="stack">
       <div className="row">
-        <select value={day} onChange={(event) => setDay(event.target.value)}>
-          {(trip.days || []).map((row) => <option key={row.date} value={row.date}>{row.date}</option>)}
-        </select>
+        <input type="date" value={day || ""} onChange={(event) => setDay(event.target.value)} />
+        <span><bdi className="num">{heDate(day)}</bdi></span>
         <select value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="all">הכל</option>
           <option value="go">מעבר</option>

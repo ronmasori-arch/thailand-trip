@@ -50,7 +50,7 @@ export default function Trips({ session, onOpen }) {
       <section className="card hero">
         <p className="kicker">הטיולים שלי</p>
         <h2>Daily Traveling</h2>
-        <p className="muted">הטיול הראשון נטען מהנתונים שכבר באתר. שמירה לחשבון תעבוד אחרי הרצת ה־SQL וכניסה.</p>
+        <p className="muted">הטיול הראשון מוכן. כניסה שומרת שינויים לחשבון.</p>
       </section>
       <button type="button" className="card trip-row" onClick={onOpen}>
         <strong>{thailand.title}</strong>

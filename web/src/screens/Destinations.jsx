@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { heDate } from "../lib/format.js";
+import { heDate, nightsLabel } from "../lib/format.js";
+import { stopTools } from "./More.jsx";
 import { heroFor } from "../lib/heroes.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 
@@ -20,8 +21,10 @@ export default function Destinations({ trip, onLodging }) {
   const root = useRef(null);
   const photoRef = useRef(null);
   const startX = useRef(0);
-  const stop = stops[index] || stops[0];
-  const [bg, gold] = PALETTES[index % PALETTES.length];
+  const safeIndex = Math.max(0, Math.min(index, Math.max(0, stops.length - 1)));
+  const stop = stops[safeIndex] || stops[0];
+  const [edge, setEdge] = useState("");
+  const [bg, gold] = PALETTES[safeIndex % PALETTES.length];
   const photo = heroFor(stop);
 
   useEffect(() => {
@@ -39,18 +42,21 @@ export default function Destinations({ trip, onLodging }) {
       killed = true;
       tweens.forEach((tween) => tween.kill());
     };
-  }, [index]);
+  }, [safeIndex]);
 
   function go(next) {
-    setIndex(Math.max(0, Math.min(stops.length - 1, next)));
+    if (next < 0) { setEdge("זה היעד הראשון"); return; }
+    if (next > stops.length - 1) { setEdge("זה היעד האחרון"); return; }
+    setEdge("");
+    setIndex(next);
   }
 
   useEffect(() => {
     const node = root.current;
     if (!node) return undefined;
     function onKey(event) {
-      if (event.key === "ArrowLeft" || event.key === "ArrowDown") go(index + 1);
-      if (event.key === "ArrowRight" || event.key === "ArrowUp") go(index - 1);
+      if (event.key === "ArrowLeft" || event.key === "ArrowDown") go(safeIndex + 1);
+      if (event.key === "ArrowRight" || event.key === "ArrowUp") go(safeIndex - 1);
     }
     let locked = 0;
     function onWheel(event) {
@@ -60,7 +66,7 @@ export default function Destinations({ trip, onLodging }) {
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       if (Math.abs(delta) < 12) return;
       locked = now;
-      go(delta > 0 ? index + 1 : index - 1);
+      go(delta > 0 ? safeIndex + 1 : safeIndex - 1);
     }
     window.addEventListener("keydown", onKey);
     node.addEventListener("wheel", onWheel, { passive: false });
@@ -72,8 +78,8 @@ export default function Destinations({ trip, onLodging }) {
 
   function endSwipe(event) {
     const dx = event.clientX - startX.current;
-    if (dx < -48) go(index + 1);
-    else if (dx > 48) go(index - 1);
+    if (dx < -48) go(safeIndex + 1);
+    else if (dx > 48) go(safeIndex - 1);
   }
 
   return (
@@ -85,17 +91,20 @@ export default function Destinations({ trip, onLodging }) {
       onPointerUp={endSwipe}
     >
       {photo ? <img ref={photoRef} className="dest-photo" src={photo} alt="" /> : <div className="dest-photo wash" />}
-      {stops[index + 1] ? <img className="dest-preload" src={heroFor(stops[index + 1])} alt="" loading="lazy" /> : null}
-      <button type="button" className="nav-arrow prev" aria-label="הקודם" onClick={() => go(index - 1)}>‹</button>
-      <button type="button" className="nav-arrow next" aria-label="הבא" onClick={() => go(index + 1)}>›</button>
+      {stops[safeIndex + 1] ? <img className="dest-preload" src={heroFor(stops[safeIndex + 1])} alt="" loading="lazy" /> : null}
+      <button type="button" className={safeIndex === 0 ? "nav-arrow prev off" : "nav-arrow prev"} aria-label="הקודם" onClick={() => go(safeIndex - 1)}>‹</button>
+      <button type="button" className={safeIndex >= stops.length - 1 ? "nav-arrow next off" : "nav-arrow next"} aria-label="הבא" onClick={() => go(safeIndex + 1)}>›</button>
       <p className="watermark rise" aria-hidden="true">{stop.name}</p>
       <div className="dest-copy">
-        <p className="eyebrow rise">{String(index + 1).padStart(2, "0")} / {String(stops.length).padStart(2, "0")}</p>
+        <p className="eyebrow rise"><bdi className="num">{String(safeIndex + 1).padStart(2, "0")} / {String(stops.length).padStart(2, "0")}</bdi></p>
         <h2 className="rise">{stop.name}</h2>
         <div className="frost rise">
           <p><bdi className="num">{heDate(stop.arriveOn)}</bdi> – <bdi className="num">{heDate(stop.departOn)}</bdi></p>
-          <p>{stop.nights ? `${stop.nights} לילות` : "מעבר"}{stop.line ? ` · ${stop.line}` : ""}</p>
-          {stop.lodgingCount ? <button type="button" className="btn coral" onClick={() => onLodging(stop.slug)}>לינה</button> : null}
+          <p>{nightsLabel(stop.nights)}{stop.line ? ` · ${stop.line}` : ""}</p>
+          {edge ? <p>{edge}</p> : null}
+          <div className="chips">
+            {stopTools(stop.slug).map(([label, href]) => <a key={href} className="chip" href={`#${href}`}>{label}</a>)}
+          </div>
         </div>
       </div>
     </section>

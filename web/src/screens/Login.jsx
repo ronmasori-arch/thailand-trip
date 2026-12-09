@@ -46,7 +46,6 @@ export default function Login({ session, onDone }) {
         </form>
       )}
       {message ? <p className="muted">{message}</p> : null}
-      <p className="muted">צריך לאשר בסופאבייס את כתובת האתר ברשימת ההפניות של Auth, אחרת הקישור לא ייפתח.</p>
     </section>
   );
 }
