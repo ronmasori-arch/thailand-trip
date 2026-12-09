@@ -2,8 +2,11 @@ import { buildPartnerUrl, categories, partners } from "../lib/partners.js";
 
 export default function Category({ trip, type }) {
   const category = categories.find((item) => item.id === type) || categories[0];
-  const slots = partners[category.id] || [];
-  const query = "Thailand";
+  const slots = (partners[category.id] || []).filter((partner) => partner.enabled !== false);
+  const today = trip.stops.find((stop) => stop.arriveOn <= new Date().toISOString().slice(0, 10) && stop.departOn > new Date().toISOString().slice(0, 10)) || trip.stops.find((stop) => stop.lodgingCount) || trip.stops[0];
+  const query = { q: today?.name || trip.destination || "", checkin: today?.arriveOn || "", checkout: today?.departOn || "", adults: "2" };
+  const placeKind = { restaurant: "restaurant", cafe: "cafe", sunset: "sunset", party: "party" }[category.id];
+  const placeRows = (trip.places || []).filter((place) => !placeKind || place.kind === placeKind);
   const party = category.id === "party" ? trip.nye : [];
   const ideas = category.id === "tour" || category.id === "restaurant" || category.id === "cafe" || category.id === "sunset"
     ? trip.days.flatMap((day) => day.items.filter((item) => item.kind === "do").map((item) => item.text)).slice(0, 8)
@@ -20,11 +23,16 @@ export default function Category({ trip, type }) {
             {slots.map((partner) => (
               <li key={partner.id}>
                 <a href={buildPartnerUrl(partner, query)} target="_blank" rel="noreferrer">{partner.name}</a>
-                <span className="muted"> · {partner.affiliateId ? "מזהה מוגדר" : "בלי מזהה שותף"}</span>
+                <span className="muted"> · קישור חיצוני · {partner.affiliateId ? "מזהה מוגדר" : "בלי מזהה שותף"}</span>
               </li>
             ))}
           </ul>
         ) : <p>אין תוכנית שותפים בקטגוריה הזו. המקומות נשארים במסלול.</p>}
+        {placeRows.length ? (
+          <ul className="plain">
+            {placeRows.map((place) => <li key={place.id}>{place.name}{place.source_url && place.rating != null ? ` · ${place.rating}` : ""}</li>)}
+          </ul>
+        ) : placeKind ? <p>אין עדיין מקומות שמורים בקטגוריה.</p> : null}
       </section>
       {party.length ? (
         <section className="card">

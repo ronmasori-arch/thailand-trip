@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { num } from "../lib/format.js";
 import { netsFor, simplify } from "../lib/money.js";
+import { supabase } from "../lib/supabase.js";
+import { rate } from "../lib/fx.js";
+import { toast } from "../lib/edit.js";
 
 const STORE = "thailand-platform-expenses";
 
@@ -24,7 +27,7 @@ export default function Expenses({ trip }) {
     setWho((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
   }
 
-  function add(event) {
+  async function add(event) {
     event.preventDefault();
     const value = Number(amount);
     if (!title.trim() || !Number.isFinite(value) || value <= 0 || !who.length) return;
@@ -44,6 +47,32 @@ export default function Expenses({ trip }) {
     localStorage.setItem(STORE, JSON.stringify(next));
     setTitle("");
     setAmount("");
+    const fx = await rate(currency, currency === "THB" ? "ILS" : "THB").catch(() => null);
+    if (supabase && trip.id) {
+      await supabase.from("expenses").upsert({
+        id: next[next.length - 1].id,
+        trip_id: trip.id,
+        title: title.trim(),
+        amount: value,
+        currency,
+        split_mode: "equal",
+        fx_rate: fx?.rate || null,
+        fx_date: fx?.date || null,
+        fx_base: currency,
+      });
+    }
+  }
+  async function importLocal() {
+    if (!supabase || !trip.id) return;
+    for (const row of extra) {
+      const { error } = await supabase.from("expenses").upsert({
+        id: row.id, trip_id: trip.id, title: row.title, amount: row.amount, currency: row.currency, split_mode: "equal",
+      });
+      if (error) return toast(error.message);
+    }
+    localStorage.removeItem(STORE);
+    setExtra([]);
+    toast("יובאו ההוצאות המקומיות");
   }
 
   const names = Object.fromEntries(trip.members.map((member) => [member.id, member.name]));
@@ -75,6 +104,7 @@ export default function Expenses({ trip }) {
         </ul>
         <p className="muted">{trip.money.debtNote}</p>
       </section>
+      {extra.length ? <button type="button" className="btn" onClick={importLocal}>ייבא הוצאות מקומיות</button> : null}
       <form className="card stack" onSubmit={add}>
         <h2>הוצאה חדשה</h2>
         <label>על מה<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>

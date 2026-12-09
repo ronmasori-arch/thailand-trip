@@ -142,6 +142,21 @@ export async function loadTrip(session) {
       id: row.id, name: row.name, kind: row.kind, link: row.link, notes: row.notes, lat: row.lat, lng: row.lng,
     })),
     documents: (docsRes.data || []).filter((row) => row.link),
+    ownerId: trip.owner_id,
+    memberIds: trip.member_ids || [],
+    viewerIds: trip.viewer_ids || [],
+    prices: await optionalList(supabase, "local_prices", trip.id),
+    scams: await optionalList(supabase, "scam_warnings", trip.id),
+    israeli: await optionalList(supabase, "israeli_services", trip.id),
+    advisories: await optionalList(supabase, "travel_advisories", trip.id),
+    settlements: await optionalList(supabase, "settlements", trip.id),
+    checklists: await optionalList(supabase, "checklists", trip.id),
     source: "db",
   });
+}
+
+async function optionalList(client, table, tripId) {
+  const { data, error } = await client.from(table).select("*").eq("trip_id", tripId);
+  if (error) return [];
+  return data || [];
 }

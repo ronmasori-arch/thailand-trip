@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ClusterMap from "../components/ClusterMap.jsx";
 import { bedsHe, heDate, num } from "../lib/format.js";
 import { heroFor } from "../lib/heroes.js";
+import { haversine } from "../lib/geo.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 
 function HotelCard({ option, onMap, parallax }) {
@@ -64,6 +65,7 @@ export default function Lodging({ trip, slug, onSlug }) {
   const [beds, setBeds] = useState("");
   const [rated, setRated] = useState(false);
   const [freeOnly, setFreeOnly] = useState(false);
+  const [byDistance, setByDistance] = useState(false);
   const [focusId, setFocusId] = useState("");
   const mapWrap = useRef(null);
 
@@ -75,8 +77,10 @@ export default function Lodging({ trip, slug, onSlug }) {
       .filter((option) => !rated || Number(option.rating) >= 8)
       .filter((option) => !freeOnly || option.freeCancellation)
       .slice()
-      .sort((a, b) => (a.total ?? 1e12) - (b.total ?? 1e12));
-  }, [options, query, beds, rated, freeOnly]);
+      .sort((a, b) => byDistance
+        ? (haversine(stop, a) ?? 1e12) - (haversine(stop, b) ?? 1e12)
+        : (a.total ?? 1e12) - (b.total ?? 1e12));
+  }, [options, query, beds, rated, freeOnly, byDistance, stop]);
   const picked = shown.find((option) => option.id === focusId);
 
   useEffect(() => {
@@ -138,6 +142,7 @@ export default function Lodging({ trip, slug, onSlug }) {
           </select>
           <label className="check"><input type="checkbox" checked={rated} onChange={(event) => setRated(event.target.checked)} /> דירוג 8+</label>
           <label className="check"><input type="checkbox" checked={freeOnly} onChange={(event) => setFreeOnly(event.target.checked)} /> ביטול חינם</label>
+          <label className="check"><input type="checkbox" checked={byDistance} onChange={(event) => setByDistance(event.target.checked)} /> מרחק מהיעד</label>
         </div>
       </section>
       <div className="lodge-body">

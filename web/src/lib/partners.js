@@ -12,6 +12,7 @@ export const categories = [
   { id: "cafe", he: "בתי קפה" },
   { id: "sunset", he: "שקיעות" },
   { id: "party", he: "מסיבות" },
+  { id: "esim", he: "eSIM" },
 ];
 
 export const partners = {
@@ -45,13 +46,39 @@ export const partners = {
   cafe: [],
   sunset: [],
   party: [
-    { id: "klook", name: "Klook", affiliateId: "", search: "https://www.klook.com/search/?query={q}" },
+    { id: "klook-party", name: "Klook", affiliateId: "", affiliateParam: "", search: "https://www.klook.com/search/?query={q}", enabled: true },
+  ],
+  esim: [
+    { id: "airalo", name: "Airalo", affiliateId: "", affiliateParam: "", search: "https://www.airalo.com/", enabled: true },
   ],
 };
 
-export function buildPartnerUrl(partner, query) {
-  const url = partner.search.replaceAll("{q}", encodeURIComponent(query || ""));
-  if (!partner.affiliateId) return url;
-  const join = url.includes("?") ? "&" : "?";
-  return `${url}${join}affiliate_id=${encodeURIComponent(partner.affiliateId)}`;
+for (const list of Object.values(partners)) {
+  for (const partner of list) {
+    partner.enabled = partner.enabled !== false;
+    partner.affiliateParam = partner.affiliateParam || "";
+  }
+}
+partners.lodging[0].search = "https://www.booking.com/searchresults.html?ss={q}&checkin={checkin}&checkout={checkout}&group_adults={adults}&selected_currency=THB&lang=he";
+partners.lodging[0].affiliateParam = "aid";
+
+export function affiliateOverrides() {
+  try { return JSON.parse(localStorage.getItem("dt-affiliate") || "{}"); } catch { return {}; }
+}
+
+export function setAffiliate(id, value) {
+  const next = affiliateOverrides();
+  next[id] = value;
+  localStorage.setItem("dt-affiliate", JSON.stringify(next));
+}
+
+export function buildPartnerUrl(partner, ctx) {
+  const context = typeof ctx === "string" ? { q: ctx, checkin: "", checkout: "", adults: "2" } : { adults: "2", q: "", checkin: "", checkout: "", ...(ctx || {}) };
+  let url = partner.search || "";
+  for (const key of ["q", "checkin", "checkout", "adults"]) {
+    url = url.replaceAll(`{${key}}`, encodeURIComponent(context[key] ?? ""));
+  }
+  const id = affiliateOverrides()[partner.id] || partner.affiliateId || "";
+  if (!id || !partner.affiliateParam) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}${partner.affiliateParam}=${encodeURIComponent(id)}`;
 }

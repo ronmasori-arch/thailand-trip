@@ -115,6 +115,7 @@ body { background: #0c1a2e; }
 }
 @keyframes flow { to { transform: scale(1.08) translate3d(-2%, 2%, 0); } }
 .top, #app, .dock { position: relative; z-index: 1; }
+.offline-banner { position: relative; z-index: 2; margin: 0; padding: 8px 16px; background: #c4a574; color: #10243f; }
 .top h1 { display: none; }
 .brand { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
 #app.bleed { max-width: none; padding: 0 0 var(--dock); }
