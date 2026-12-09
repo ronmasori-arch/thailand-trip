@@ -15,7 +15,7 @@ function loadExtra() {
   }
 }
 
-export default function Expenses({ trip }) {
+export default function Expenses({ trip, refresh }) {
   const [extra, setExtra] = useState(loadExtra);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -54,32 +54,31 @@ export default function Expenses({ trip }) {
         share: index === who.length - 1 ? Math.round((value - share * (who.length - 1)) * 100) / 100 : share,
       }));
     }
-    const next = [...extra, {
-      id: crypto.randomUUID(),
+    const id = crypto.randomUUID();
+    const fx = await rate(currency, currency === "THB" ? "ILS" : "THB").catch(() => null);
+    const saved = await saveRow("expenses", {
+      id,
+      trip_id: trip.id,
+      paid_by: paidBy,
       title: title.trim(),
       amount: value,
       currency,
-      paidBy,
-      splits,
-    }];
-    setExtra(next);
-    localStorage.setItem(STORE, JSON.stringify(next));
+      split_mode: mode,
+      fx_rate: fx?.rate || null,
+      fx_date: fx?.date || null,
+      fx_base: currency,
+    });
+    if (!saved) return;
+    for (const split of splits) {
+      const row = await saveRow("expense_splits", {
+        trip_id: trip.id, expense_id: id, member_id: split.memberId, share_amount: split.share,
+      });
+      if (!row) return;
+    }
     setTitle("");
     setAmount("");
-    const fx = await rate(currency, currency === "THB" ? "ILS" : "THB").catch(() => null);
-    if (supabase && trip.id) {
-      await supabase.from("expenses").upsert({
-        id: next[next.length - 1].id,
-        trip_id: trip.id,
-        title: title.trim(),
-        amount: value,
-        currency,
-        split_mode: mode,
-        fx_rate: fx?.rate || null,
-        fx_date: fx?.date || null,
-        fx_base: currency,
-      });
-    }
+    toast("נשמר");
+    refresh?.();
   }
   async function importLocal() {
     if (!supabase || !trip.id) return;
@@ -145,7 +144,29 @@ export default function Expenses({ trip }) {
         </form>
         {trip.budget_total ? <div style={{ height: 12, background: "#123", borderRadius: 8 }}><div style={{ height: "100%", width: `${Math.min(100, (extra.reduce((s, row) => s + Number(row.amount || 0), 0) / Number(trip.budget_total)) * 100)}%`, background: "#ff6a3d" }} /></div> : null}
       </section>
-      {extra.length ? <button type="button" className="btn" onClick={importLocal}>ייבא הוצאות מקומיות</button> : null}
+      {extra.length ? <p className="muted">יש הוצאות שנשמרו רק במכשיר הזה. <button type="button" className="btn" onClick={importLocal}>ייבא הוצאות מקומיות</button></p> : null}
+      <section className="card">
+        <h2>הוצאות</h2>
+        {(trip.expenses || []).length ? (
+          <ul className="plain">
+            {(trip.expenses || []).map((row) => (
+              <li key={row.id}>
+                {row.title} · <bdi className="num">{num(row.amount)}</bdi> {row.currency}
+                <form onSubmit={async (event) => {
+                  event.preventDefault();
+                  const amount = Number(new FormData(event.currentTarget).get("amount"));
+                  if (!Number.isFinite(amount)) return toast("סכום לא תקין");
+                  if (await saveRow("expenses", { id: row.id, amount }, { update: true })) { toast("נשמר"); refresh?.(); }
+                }}>
+                  <input name="amount" inputMode="decimal" defaultValue={row.amount} aria-label="סכום" />
+                  <button className="btn" type="submit">עריכה</button>
+                </form>
+                <button type="button" className="btn" onClick={async () => { if (await removeRow("expenses", row)) { toast("נמחק"); refresh?.(); } }}>מחק</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">אין הוצאות בחשבון.</p>}
+      </section>
       <form className="card stack" onSubmit={add}>
         <h2>הוצאה חדשה</h2>
         <label>על מה<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
