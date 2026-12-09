@@ -119,7 +119,7 @@ export async function loadTrip(session) {
   for (const row of actsRes.data || []) {
     const key = row.day || "undated";
     if (!daysMap.has(key)) daysMap.set(key, { date: row.day, stop: byId[row.stop_id]?.slug || "", items: [] });
-    daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title });
+    daysMap.get(key).items.push({ id: row.id, time: row.start_time, kind: row.kind, text: row.title, lat: row.lat, lng: row.lng, position: row.position });
   }
   return remember({
     id: trip.id,
@@ -151,6 +151,10 @@ export async function loadTrip(session) {
     advisories: await optionalList(supabase, "travel_advisories", trip.id),
     settlements: await optionalList(supabase, "settlements", trip.id),
     checklists: await optionalList(supabase, "checklists", trip.id),
+    comments: await optionalList(supabase, "comments", trip.id),
+    journal: await optionalList(supabase, "journal_entries", trip.id),
+    reminders: await optionalList(supabase, "reminders", trip.id),
+    rooms: await optionalList(supabase, "booking_rooms", trip.id),
     source: "db",
   });
 }

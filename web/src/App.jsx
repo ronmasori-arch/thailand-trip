@@ -14,12 +14,14 @@ import Today from "./screens/Today.jsx";
 import MapDay from "./screens/MapDay.jsx";
 import People, { Join } from "./screens/People.jsx";
 import { Prices, Scams, Israeli, Checklists, PartnerSettings } from "./screens/Content.jsx";
-import { cacheTrip, queued, dropQueued, saveConflict } from "./lib/offline.js";
+import { cacheTrip, cachedTrip, queued, dropQueued, saveConflict, conflicts } from "./lib/offline.js";
+import { Journal, ShareView, Compare } from "./screens/PlanExtra.jsx";
 
 function route() {
-  const hash = window.location.hash.replace(/^#/, "") || "/";
-  const parts = hash.split("/").filter(Boolean);
-  return { parts };
+  const raw = window.location.hash.replace(/^#/, "") || "/";
+  const [path, qs] = raw.split("?");
+  const parts = path.split("/").filter(Boolean);
+  return { parts, ids: new URLSearchParams(qs || "").get("ids") || "" };
 }
 
 export default function App() {
@@ -28,6 +30,7 @@ export default function App() {
   const [trip, setTrip] = useState(localTrip);
   const [banner, setBanner] = useState("");
   const [notice, setNotice] = useState(null);
+  const [conflictRows, setConflictRows] = useState([]);
 
   useEffect(() => {
     const onHash = () => setPath(route());
@@ -43,7 +46,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!supabase || !session) return undefined;
+    const channel = supabase.channel("trip-live").on("postgres_changes", { event: "*", schema: "public", table: "activities" }, () => {
+      loadTrip(session).then((next) => next && setTrip(next));
+    }).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [session]);
+
+  useEffect(() => {
     let cancel = false;
+    if (!navigator.onLine) cachedTrip().then((row) => { if (!cancel && row) { setTrip(row); setBanner(`אין רשת · עודכן ${row.cachedAt || ""}`); } });
+    conflicts().then(setConflictRows).catch(() => {});
     loadTrip(session).then((next) => {
       if (cancel) return;
       setTrip(next);
@@ -105,6 +118,9 @@ export default function App() {
   if (trip && inTrip && section === "lists") body = <Checklists trip={trip} session={session} />;
   if (screen === "settings") body = <PartnerSettings />;
   if (screen === "join") body = <Join token={path.parts[1]} session={session} />;
+  if (screen === "s") body = <ShareView token={path.parts[1]} />;
+  if (trip && inTrip && section === "journal") body = <Journal trip={trip} session={session} />;
+  if (trip && inTrip && section === "compare") body = <Compare trip={trip} ids={path.ids} />;
 
   return (
     <>
@@ -116,6 +132,7 @@ export default function App() {
         </div>
       </header>
       {banner ? <p className="offline-banner">{banner}</p> : null}
+      {conflictRows.length ? <p className="offline-banner">קונפליקט: {conflictRows.length}</p> : null}
       {notice ? <p className="offline-banner">{notice.message} {notice.undo ? <button type="button" onClick={notice.undo}>בטל</button> : null}</p> : null}
       <main id="app" className={inTrip && (section === "places" || section === "days") ? "bleed" : ""}>{body}</main>
       <nav className="dock">

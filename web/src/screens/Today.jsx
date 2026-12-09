@@ -52,6 +52,10 @@ export default function Today({ trip }) {
         {next && stopLink ? <a className="btn" href={stopLink} target="_blank" rel="noreferrer">נווט</a> : null}
         {links.map((href) => <a key={href} className="btn" href={href} target="_blank" rel="noreferrer">פתח את היום ב-Google Maps</a>)}
       </section>
+      {(trip.places || []).some((place) => (place.tags || []).includes("indoor")) && weather?.rain > 50 ? (
+        <section className="card"><h2>חלופה לגשם</h2><p>יש מקומות מסומנים כמקורים.</p></section>
+      ) : null}
+      {(trip.reminders || []).map((row) => <p key={row.id}>{row.text}</p>)}
       {(trip.scams || []).length ? (
         <section className="card">
           <h2>התראות בעיר</h2>

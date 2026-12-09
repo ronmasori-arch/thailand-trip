@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { buildPartnerUrl, categories, partners } from "../lib/partners.js";
+import { saveRow } from "../lib/edit.js";
+import { forecast } from "../lib/weather.js";
 
 export default function Category({ trip, type }) {
   const category = categories.find((item) => item.id === type) || categories[0];
@@ -7,6 +10,24 @@ export default function Category({ trip, type }) {
   const query = { q: today?.name || trip.destination || "", checkin: today?.arriveOn || "", checkout: today?.departOn || "", adults: "2" };
   const placeKind = { restaurant: "restaurant", cafe: "cafe", sunset: "sunset", party: "party" }[category.id];
   const placeRows = (trip.places || []).filter((place) => !placeKind || place.kind === placeKind);
+  const [sun, setSun] = useState("");
+  const [search, setSearch] = useState("");
+  const [hits, setHits] = useState([]);
+  useEffect(() => {
+    if (category.id !== "sunset" || today?.lat == null) return;
+    forecast(today.lat, today.lng, today.arriveOn || new Date().toISOString().slice(0, 10)).then((row) => {
+      if (!row?.sunset) return;
+      const when = new Date(row.sunset);
+      when.setMinutes(when.getMinutes() - 45);
+      setSun(`${String(row.sunset).slice(11, 16)} · להגיע עד ${when.toTimeString().slice(0, 5)}`);
+    });
+  }, [category.id, today?.lat, today?.lng, today?.arriveOn]);
+  async function findPlace(event) {
+    event.preventDefault();
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(search)}`;
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    setHits(await res.json());
+  }
   const party = category.id === "party" ? trip.nye : [];
   const ideas = category.id === "tour" || category.id === "restaurant" || category.id === "cafe" || category.id === "sunset"
     ? trip.days.flatMap((day) => day.items.filter((item) => item.kind === "do").map((item) => item.text)).slice(0, 8)
@@ -30,9 +51,28 @@ export default function Category({ trip, type }) {
         ) : <p>אין תוכנית שותפים בקטגוריה הזו. המקומות נשארים במסלול.</p>}
         {placeRows.length ? (
           <ul className="plain">
-            {placeRows.map((place) => <li key={place.id}>{place.name}{place.source_url && place.rating != null ? ` · ${place.rating}` : ""}</li>)}
+            {placeRows.map((place) => (
+              <li key={place.id}>
+                {place.name}{place.source_url && place.rating != null ? ` · ${place.rating}` : ""}
+                {category.id === "sunset" && sun ? <span> · שקיעה {sun}</span> : null}
+                <button type="button" className="btn" onClick={() => saveRow("activities", { trip_id: trip.id, day: today?.arriveOn, title: place.name, kind: "do", lat: place.lat, lng: place.lng, position: 99 })}>הוסף ליום</button>
+              </li>
+            ))}
           </ul>
         ) : placeKind ? <p>אין עדיין מקומות שמורים בקטגוריה.</p> : null}
+        <form className="stack" onSubmit={findPlace}>
+          <label>חיפוש מקום<input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <button className="btn" type="submit">חיפוש</button>
+        </form>
+        <ul className="plain">
+          {hits.map((hit) => (
+            <li key={hit.place_id}>
+              {hit.display_name}
+              <button type="button" className="btn" onClick={() => saveRow("places", { trip_id: trip.id, stop_id: today?.id, name: hit.display_name, kind: placeKind || "other", lat: Number(hit.lat), lng: Number(hit.lon), geocode_status: "ok" })}>שמור</button>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">© OpenStreetMap contributors</p>
       </section>
       {party.length ? (
         <section className="card">

@@ -3,7 +3,7 @@ import { num } from "../lib/format.js";
 import { netsFor, simplify } from "../lib/money.js";
 import { supabase } from "../lib/supabase.js";
 import { rate } from "../lib/fx.js";
-import { toast } from "../lib/edit.js";
+import { saveRow, toast } from "../lib/edit.js";
 
 const STORE = "thailand-platform-expenses";
 
@@ -22,6 +22,9 @@ export default function Expenses({ trip }) {
   const [currency, setCurrency] = useState("THB");
   const [paidBy, setPaidBy] = useState(trip.members[0]?.id || "");
   const [who, setWho] = useState(() => trip.members.map((member) => member.id));
+  const [mode, setMode] = useState("equal");
+  const [weights, setWeights] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
   function toggle(id) {
     setWho((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
@@ -31,17 +34,32 @@ export default function Expenses({ trip }) {
     event.preventDefault();
     const value = Number(amount);
     if (!title.trim() || !Number.isFinite(value) || value <= 0 || !who.length) return;
-    const share = Math.round((value / who.length) * 100) / 100;
+    const parts = weights.split(",").map((part) => Number(part.trim()));
+    let splits;
+    if (mode === "exact") {
+      if (parts.length !== who.length || Math.abs(parts.reduce((s, n) => s + n, 0) - value) > 0.05) return toast("הסכומים חייבים להסתכם לסך");
+      splits = who.map((memberId, index) => ({ memberId, share: parts[index], weight: parts[index] }));
+    } else if (mode === "percent") {
+      if (parts.length !== who.length || Math.abs(parts.reduce((s, n) => s + n, 0) - 100) > 0.05) return toast("האחוזים חייבים להסתכם ל־100");
+      splits = who.map((memberId, index) => ({ memberId, share: Math.round(value * parts[index]) / 100, weight: parts[index] }));
+    } else if (mode === "shares") {
+      if (parts.length !== who.length || parts.some((n) => !Number.isFinite(n))) return toast("חסרות מנות");
+      const totalW = parts.reduce((s, n) => s + n, 0);
+      splits = who.map((memberId, index) => ({ memberId, share: Math.round((value * parts[index] / totalW) * 100) / 100, weight: parts[index] }));
+    } else {
+      const share = Math.round((value / who.length) * 100) / 100;
+      splits = who.map((memberId, index) => ({
+        memberId,
+        share: index === who.length - 1 ? Math.round((value - share * (who.length - 1)) * 100) / 100 : share,
+      }));
+    }
     const next = [...extra, {
       id: crypto.randomUUID(),
       title: title.trim(),
       amount: value,
       currency,
       paidBy,
-      splits: who.map((memberId, index) => ({
-        memberId,
-        share: index === who.length - 1 ? Math.round((value - share * (who.length - 1)) * 100) / 100 : share,
-      })),
+      splits,
     }];
     setExtra(next);
     localStorage.setItem(STORE, JSON.stringify(next));
@@ -55,7 +73,7 @@ export default function Expenses({ trip }) {
         title: title.trim(),
         amount: value,
         currency,
-        split_mode: "equal",
+        split_mode: mode,
         fx_rate: fx?.rate || null,
         fx_date: fx?.date || null,
         fx_base: currency,
@@ -120,6 +138,15 @@ export default function Expenses({ trip }) {
             {trip.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
           </select>
         </label>
+        <label>חלוקה
+          <select value={mode} onChange={(event) => setMode(event.target.value)}>
+            <option value="equal">שווה</option>
+            <option value="exact">סכומים</option>
+            <option value="percent">אחוזים</option>
+            <option value="shares">מנות</option>
+          </select>
+        </label>
+        {mode !== "equal" ? <label>ערכים לפי הסדר, מופרדים בפסיק<input value={weights} onChange={(event) => setWeights(event.target.value)} /></label> : null}
         <fieldset>
           <legend>מתחלק בין</legend>
           {trip.members.map((member) => (
@@ -140,10 +167,20 @@ export default function Expenses({ trip }) {
                 <li key={expense.id}>{expense.title} · <bdi className="num">{num(expense.amount)}</bdi> · שילם {names[expense.paidBy]}</li>
               ))}
             </ul>
-            {transfers.length ? (
+            <button type="button" className="btn" onClick={() => setShowAll((v) => !v)}>{showAll ? "הצג מפושט" : "הצג הכול"}</button>
+            {showAll ? (
+              <ul className="plain">
+                {Object.entries(netsFor(trip.members, expenses)).map(([id, value]) => (
+                  <li key={id}>{names[id]} · <bdi className="num">{num(value)}</bdi></li>
+                ))}
+              </ul>
+            ) : transfers.length ? (
               <ul className="plain">
                 {transfers.map((row) => (
-                  <li key={`${row.from}-${row.to}`}>{names[row.from]} מעביר ל{names[row.to]} <bdi className="num">{num(row.amount)}</bdi></li>
+                  <li key={`${row.from}-${row.to}`}>
+                    {names[row.from]} מעביר ל{names[row.to]} <bdi className="num">{num(row.amount)}</bdi>
+                    <button type="button" className="btn" onClick={() => saveRow("settlements", { trip_id: trip.id, from_member: row.from, to_member: row.to, amount: row.amount, currency: code })}>סמן כשולם</button>
+                  </li>
                 ))}
               </ul>
             ) : <p className="muted">מאוזן.</p>}

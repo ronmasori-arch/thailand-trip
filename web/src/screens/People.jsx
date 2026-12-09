@@ -38,6 +38,16 @@ export default function People({ trip, session }) {
     setNote("ממתין");
   }
 
+  async function share() {
+    const token = crypto.randomUUID();
+    const tokenHash = await sha256(token);
+    if (supabase) {
+      const { error } = await supabase.from("trip_shares").insert({ trip_id: trip.id, token_hash: tokenHash });
+      if (error) return setNote(error.message);
+    }
+    setLink(`${window.location.origin}${window.location.pathname}#/s/${token}`);
+  }
+
   return (
     <div className="stack">
       <section className="card">
@@ -57,6 +67,7 @@ export default function People({ trip, session }) {
             </select>
           </label>
           <button className="btn coral" type="submit">צור קישור</button>
+          <button className="btn" type="button" onClick={share}>קישור צפייה</button>
           {link ? <p><a href={link}>{link}</a></p> : null}
           {note ? <p className="muted">{note}</p> : null}
         </form>

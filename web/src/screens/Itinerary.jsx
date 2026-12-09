@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { heDate } from "../lib/format.js";
 import { gsapWithScroll, reducedMotion } from "../lib/motion.js";
 import { canEdit, removeRow, saveRow, toast, validUrl } from "../lib/edit.js";
+import { haversine } from "../lib/geo.js";
 
 const KIND = { go: "מעבר", stay: "לינה", do: "יום", party: "ערב" };
 
@@ -81,6 +82,22 @@ export default function Itinerary({ trip, session }) {
         a.click();
         URL.revokeObjectURL(url);
       }}>ייצוא יומן</button>
+      {editor ? <button type="button" className="btn" onClick={async () => {
+        const items = [...(day?.items || [])];
+        const pinned = items.filter((item) => item.time);
+        const free = items.filter((item) => !item.time && item.lat != null);
+        const ordered = [];
+        let current = free[0];
+        const rest = free.slice(1);
+        while (current) {
+          ordered.push(current);
+          rest.sort((a, b) => (haversine(current, a) || 0) - (haversine(current, b) || 0));
+          current = rest.shift();
+        }
+        for (const [index, item] of [...pinned, ...ordered].entries()) {
+          await saveRow("activities", { id: item.id, trip_id: trip.id, position: index });
+        }
+      }}>סדר מסלול</button> : null}
       {editor && day ? (
         <form className="card stack" onSubmit={add}>
           <h2>הוסף</h2>
@@ -96,11 +113,19 @@ export default function Itinerary({ trip, session }) {
           <article className="day-card frost">
             <p className="eyebrow"><bdi className="num">{heDate(day.date)}</bdi> · {names[day.stop] || day.stop}</p>
             <ul className="day">
-              {day.items.map((item) => (
-                <li key={item.id}>
+              {day.items.map((item, index) => (
+                <li key={item.id} draggable={editor}
+                  onDragStart={(event) => event.dataTransfer.setData("text/plain", item.id)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={async (event) => {
+                    event.preventDefault();
+                    const id = event.dataTransfer.getData("text/plain");
+                    await saveRow("activities", { id, trip_id: trip.id, day: day.date, position: index });
+                  }}>
                   {item.time ? <bdi className="num time">{item.time}</bdi> : null}
                   <span className="kind">{KIND[item.kind] || item.kind}</span>
                   <span>{item.text}</span>
+                  {item.lat != null && day.items[index + 1]?.lat != null ? <span className="muted"> · הערכה {haversine(item, day.items[index + 1]).toFixed(1)} ק״מ</span> : null}
                   {editor ? (
                     <>
                       <button type="button" className="btn" onClick={() => move(item, -1)}>למעלה</button>
